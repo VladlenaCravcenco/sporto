@@ -231,12 +231,12 @@ export async function getCatalogPageData(
       .from('products')
       .select('id', { count: 'exact', head: true })
       .eq('active', true).match(filters)
-      .ilike('brand', 'insportline'),
+      .gt('qty', 0),
     supabase
       .from('products')
       .select('id', { count: 'exact', head: true })
       .eq('active', true).match(filters)
-      .or('brand.is.null,brand.not.ilike.insportline'),
+      .or('qty.is.null,qty.lte.0'),
   ]);
 
   if (preferredCountResult.error || remainingCountResult.error) {
@@ -279,7 +279,7 @@ export async function getCatalogPageData(
         .from('products')
         .select(fields)
         .eq('active', true).match(filters)
-        .ilike('brand', 'insportline')
+        .gt('qty', 0)
         .order('featured', { ascending: false })
         .order('id', { ascending: true })
         .range(preferredStart, preferredEnd)
@@ -290,7 +290,7 @@ export async function getCatalogPageData(
         .from('products')
         .select(fields)
         .eq('active', true).match(filters)
-        .or('brand.is.null,brand.not.ilike.insportline')
+        .or('qty.is.null,qty.lte.0')
         .order('featured', { ascending: false })
         .order('brand', { ascending: true, nullsFirst: false })
         .order('id', { ascending: true })

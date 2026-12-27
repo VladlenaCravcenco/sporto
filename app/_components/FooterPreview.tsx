@@ -1,3 +1,4 @@
+import { getContactLocation } from '../../src/lib/contacts';
 import { CatalogLink } from './CatalogLink';
 import {
   ArrowUpRight,
@@ -54,7 +55,7 @@ function SocialIcon({ type }: { type: SocialType }) {
 export function FooterPreview({ language, contacts }: { language: Language; contacts: FooterData }) {
   const text = copy[language];
   const localePath = (path = '') => `/${language}${path}`;
-  const address = language === 'ro' ? contacts.address_ro : contacts.address_ru;
+  const location = getContactLocation(language === 'ro' ? contacts.address_ro : contacts.address_ru, language);
   const hours = language === 'ro' ? contacts.hours_ro : contacts.hours_ru;
   const links = [
     [localePath(), text.home],
@@ -101,12 +102,12 @@ export function FooterPreview({ language, contacts }: { language: Language; cont
             <ul className="space-y-3">
               <li><CatalogLink href={`mailto:${contacts.email}`} className="flex items-center gap-2 text-xs text-gray-400 hover:text-white transition-colors"><Mail className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />{contacts.email}</CatalogLink></li>
               <li><CatalogLink href={`tel:${contacts.phone}`} className="flex items-center gap-2 text-xs text-gray-400 hover:text-white transition-colors"><Phone className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />{contacts.phoneDisplay}</CatalogLink></li>
-              <li>
-                <CatalogLink href={contacts.mapsDirectionsUrl} target="_blank" rel="noopener noreferrer" className="flex items-start gap-2 text-xs text-gray-400 hover:text-white transition-colors group">
+              {location && <li>
+                <CatalogLink href={location.directionsUrl} target="_blank" rel="noopener noreferrer" className="flex items-start gap-2 text-xs text-gray-400 hover:text-white transition-colors group">
                   <MapPin className="w-3.5 h-3.5 text-gray-400 flex-shrink-0 mt-0.5" />
-                  <span>{address}<ExternalLink className="inline w-2.5 h-2.5 ml-1 opacity-0 group-hover:opacity-60 transition-opacity" /></span>
+                  <span>{location.address}<ExternalLink className="inline w-2.5 h-2.5 ml-1 opacity-0 group-hover:opacity-60 transition-opacity" /></span>
                 </CatalogLink>
-              </li>
+              </li>}
               {contacts.socials.length > 0 && (
                 <li className="flex items-center gap-3 pt-1">
                   {contacts.socials.map(social => (

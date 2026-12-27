@@ -13,7 +13,7 @@ export const getCategoryLanding = cache(async (query: CatalogQuery, language: 'r
   const invalid = selected.some(id => !categories.some(item => item.id === id))
     || children.some(id => !categories.filter(item => selected.includes(item.id)).some(item => item.subcategories.some(sub => sub.id === id)));
   const landing = category && (query.subcategory === undefined || child) ? { category, child } : null;
-  const guide = landing ? getCategoryGuide(category?.id, child?.id, language) : null;
+  const guide = landing ? getCategoryGuide(category?.id, child?.id, language, child?.name[language]) : null;
   const name = guide?.name || child?.name[language] || category?.name[language];
   const path = landing ? '/catalog?' + new URLSearchParams({ category: category!.id, ...(child ? { subcategory: child.id } : {}) }) : '/catalog';
   const description = name ? guide?.summary || (child ? '' : category?.description[language]?.trim()) || (language === 'ro'

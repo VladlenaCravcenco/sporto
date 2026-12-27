@@ -1,3 +1,4 @@
+import { AdminProductPromotion } from '../components/AdminProductPromotion';
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router';
 import { supabase, fetchAllSupabaseRows, type ProductRow } from '../../lib/supabase';
@@ -219,6 +220,8 @@ export function AdminFeatured() {
       </div>
 
       <div className="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 py-4">
+
+        <AdminProductPromotion products={allProducts} language={lang} />
 
         <div className="flex mb-4 border admin-border overflow-hidden">
           {(['featured', 'all'] as const).map(tab => (

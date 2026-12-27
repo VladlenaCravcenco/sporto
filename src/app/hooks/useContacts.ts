@@ -152,7 +152,8 @@ export function useContacts(): ContactsData {
 
 export async function saveContacts(data: Record<string, string>): Promise<void> {
   const entries = Object.entries(data).map(([key, value]) => ({ key, value }));
-  await supabase.from('site_settings').upsert(entries, { onConflict: 'key' });
+  const { error } = await supabase.from('site_settings').upsert(entries, { onConflict: 'key' });
+  if (error) throw error;
   // Reset cache and re-fetch, then notify ALL mounted components in real time
   cache = null;
   loadingPromise = null;

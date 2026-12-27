@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { trackGoogleAdsAddToCart } from '../../lib/googleAds';
 
 export interface CartItem {
   id: string;
@@ -64,6 +65,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     } else {
       saveCart([...cart, { ...item, quantity: 1 }]);
     }
+    trackGoogleAdsAddToCart();
   };
 
   const removeFromCart = (id: string) => {

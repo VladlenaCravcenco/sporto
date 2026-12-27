@@ -83,8 +83,6 @@ export function useAdminNotifications() {
   // We fetch it from Supabase on init — no client-clock skew issues.
   const lastSeenAt    = useRef<string | null>(null); // null = not yet initialised
   const notifiedIds   = useRef<Set<string>>(new Set());
-  const pollRef       = useRef<ReturnType<typeof setInterval> | null>(null);
-  const initialised   = useRef(false);
 
   const handleNewRequest = useCallback((row: any) => {
     if (!row?.id) return;
@@ -108,71 +106,72 @@ export function useAdminNotifications() {
     showBrowserNotification(notif);
   }, []);
 
-  const poll = useCallback(async () => {
-    if (!lastSeenAt.current) return; // not yet initialised — skip
-    try {
-      const { data } = await supabase
-        .from('order_requests')
-        .select('id, client_name, total_price, created_at')
-        .gt('created_at', lastSeenAt.current)
-        .order('created_at', { ascending: true });
-
-      if (data && data.length > 0) {
-        data.forEach(handleNewRequest);
-      }
-    } catch { /* network/table error — silently skip */ }
-  }, [handleNewRequest]);
-
-  const init = useCallback(async () => {
-    if (initialised.current) return;
-    initialised.current = true;
-
-    try {
-      const { data } = await supabase
-        .from('order_requests')
-        .select('created_at')
-        .order('created_at', { ascending: false })
-        .limit(1);
-
-      // Watermark = latest existing request OR now (if table is empty)
-      lastSeenAt.current = data?.[0]?.created_at ?? new Date().toISOString();
-    } catch {
-      lastSeenAt.current = new Date().toISOString();
-    }
-
-    // Ask for browser notification permission
-    if ('Notification' in window && Notification.permission === 'default') {
-      Notification.requestPermission();
-    }
-
-    // Start polling every 10 seconds
-    pollRef.current = setInterval(poll, 10_000);
-
-    // Supabase Realtime as instant bonus layer
-    // (requires: Supabase Dashboard → Database → Replication → enable order_requests)
-    supabase
-      .channel('admin-order-inserts')
-      .on('postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'order_requests' },
-        (payload) => handleNewRequest(payload.new)
-      )
-      .subscribe();
-  }, [poll, handleNewRequest]);
-
   useEffect(() => {
-    init();
+    let disposed = false;
+    let polling = false;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let channel: ReturnType<typeof supabase.channel> | undefined;
 
-    // Unlock AudioContext on first user interaction in admin
+    const poll = async () => {
+      if (disposed || polling || !lastSeenAt.current) return;
+      polling = true;
+      try {
+        const { data } = await supabase
+          .from('order_requests')
+          .select('id, client_name, total_price, created_at')
+          .gt('created_at', lastSeenAt.current)
+          .order('created_at', { ascending: true });
+        if (!disposed) data?.forEach(handleNewRequest);
+      } catch { /* Polling retries on the next interval. */ }
+      finally { polling = false; }
+    };
+
+    const init = async () => {
+      try {
+        const { data } = await supabase
+          .from('order_requests')
+          .select('created_at')
+          .order('created_at', { ascending: false })
+          .limit(1);
+        if (disposed) return;
+        lastSeenAt.current = data?.[0]?.created_at ?? new Date().toISOString();
+      } catch {
+        if (disposed) return;
+        lastSeenAt.current = new Date().toISOString();
+      }
+
+      if ('Notification' in window && Notification.permission === 'default') {
+        void Notification.requestPermission().catch(() => {});
+      }
+      timer = setInterval(poll, 10_000);
+
+      // Removal is asynchronous. A remount must not reuse a channel still closing.
+      channel = supabase.channel(`admin-order-inserts-${crypto.randomUUID()}`);
+      try {
+        channel.on('postgres_changes',
+          { event: 'INSERT', schema: 'public', table: 'order_requests' },
+          payload => { if (!disposed) handleNewRequest(payload.new); },
+        ).subscribe();
+      } catch {
+        // Polling still delivers notifications if Realtime cannot start.
+        void supabase.removeChannel(channel).catch(() => {});
+        channel = undefined;
+      }
+    };
+    void init();
+
     document.addEventListener('click', unlockAudio, { once: true });
     const clearHandler = () => setUnreadCount(0);
     window.addEventListener('admin:clear-request-unread', clearHandler);
 
     return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
+      disposed = true;
+      if (timer !== undefined) clearInterval(timer);
+      if (channel) void supabase.removeChannel(channel).catch(() => {});
       document.removeEventListener('click', unlockAudio);
       window.removeEventListener('admin:clear-request-unread', clearHandler);
     };
-  }, [init]);
+  }, [handleNewRequest]);
 
   const clearUnread = useCallback(() => {
     setUnreadCount(0);

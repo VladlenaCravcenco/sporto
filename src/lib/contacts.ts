@@ -30,3 +30,15 @@ export const CONTACTS = {
   mapsEmbedUrl:
     'https://maps.google.com/maps?q=Uzinelor+104+Chisinau+Moldova&output=embed&hl=ru',
 };
+
+/** Map links always follow the address entered in the admin panel. */
+export function getContactLocation(address: string | null | undefined, language: 'ro' | 'ru') {
+  const value = address?.trim() || '';
+  if (!value) return null;
+  const query = encodeURIComponent(value);
+  return {
+    address: value,
+    directionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${query}`,
+    embedUrl: `https://maps.google.com/maps?q=${query}&output=embed&hl=${language}`,
+  };
+}

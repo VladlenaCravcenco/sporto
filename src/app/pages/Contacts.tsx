@@ -1,3 +1,4 @@
+import { getContactLocation } from '../../lib/contacts';
 import React, { useState, type FormEvent } from 'react';
 import { useLanguage } from '../contexts/LanguageContext';
 import {
@@ -230,7 +231,8 @@ export function Contacts() {
   // Динамические значения из Supabase
   const phone     = C.phoneDisplay;
   const email     = C.email;
-  const address   = language === 'ro' ? C.address_ro : C.address_ru;
+  const location = getContactLocation(language === 'ro' ? C.address_ro : C.address_ru, language);
+  const address = location?.address || '';
   const hours     = language === 'ro' ? C.hours_ro   : C.hours_ru;
   const legalName = C.legal_name;
   const legalIdno = C.legal_idno;
@@ -484,7 +486,7 @@ export function Contacts() {
                     { label: T.legalEmail,   value: email,     icon: <Mail       className="w-3.5 h-3.5" />, href: `mailto:${email}` },
                     { label: T.legalPhone,   value: phone,     icon: <PhoneIcon  className="w-3.5 h-3.5" />, href: `tel:${C.phone}` },
                     { label: T.legalHours,   value: hours,     icon: <Clock      className="w-3.5 h-3.5" /> },
-                  ].map((row) => (
+                  ].filter(row => row.value).map((row) => (
                     <div key={row.label} className="flex gap-3">
                       <div className="mt-0.5 text-gray-300 flex-shrink-0">{row.icon}</div>
                       <div>
@@ -492,7 +494,7 @@ export function Contacts() {
                         {row.href ? (
                           <a href={row.href} className="text-xs text-gray-700 hover:text-black transition-colors">{row.value}</a>
                         ) : (
-                          <div className="text-xs text-gray-700 leading-relaxed">{row.value}</div>
+                          <div className="text-xs text-gray-700 whitespace-pre-line leading-relaxed">{row.value}</div>
                         )}
                       </div>
                     </div>
@@ -556,7 +558,7 @@ export function Contacts() {
         </div>
       </section>
 
-      <section className="bg-gray-50 border-t border-gray-100">
+      {location && <section className="bg-gray-50 border-t border-gray-100">
         <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-6">
             <div>
@@ -569,7 +571,7 @@ export function Contacts() {
               <h2 className="text-xl text-gray-900 mb-1">{language === 'ro' ? 'Cum Ne Găsiți' : 'Как Нас Найти'}</h2>
               <p className="text-sm text-gray-600">{address}</p>
             </div>
-            <a href={C.mapsDirectionsUrl} target="_blank" rel="noopener noreferrer"
+            <a href={location.directionsUrl} target="_blank" rel="noopener noreferrer"
                className="inline-flex items-center gap-2 bg-black text-white px-5 py-3 text-xs uppercase tracking-widest hover:bg-gray-800 transition-colors flex-shrink-0">
               <MapPin className="w-3.5 h-3.5" />
               {language === 'ro' ? 'Construiește ruta' : 'Построить маршрут'}
@@ -578,19 +580,13 @@ export function Contacts() {
           </div>
 
           <div className="relative w-full overflow-hidden border border-gray-200" style={{ height: 400 }}>
-            <iframe src={C.mapsEmbedUrl} width="100%" height="100%" style={{ border: 0 }}
+            <iframe src={location.embedUrl} width="100%" height="100%" style={{ border: 0 }}
               allowFullScreen loading="lazy" referrerPolicy="no-referrer-when-downgrade"
               title={language === 'ro' ? 'Locația noastră' : 'Наше местоположение'} />
           </div>
 
-          <div className="mt-3 flex items-center gap-2 text-xs text-gray-600">
-            <span className="w-1.5 h-1.5 bg-gray-300 rounded-full flex-shrink-0" />
-            {language === 'ro'
-              ? 'Reper: Volta2. Intrarea din stradă, poartă albastră.'
-              : 'Ориентир: Volta2. Въезд с улицы, синие ворота.'}
-          </div>
         </div>
-      </section>
+      </section>}
 
       <section className="py-14 md:py-20 bg-gray-50 border-t border-gray-100">
         <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8">

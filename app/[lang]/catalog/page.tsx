@@ -195,7 +195,7 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
         )}
 
 
-        {page === 1 && !hasAdditionalFilters(query) && data.status === 'ready' && data.products.length > 0 && selection.guide && selection.landing && <CategoryGuide guide={selection.guide} category={selection.landing.category} language={language} />}
+        {page === 1 && !hasAdditionalFilters(query) && data.status === 'ready' && data.products.length > 0 && selection.guide && selection.landing && <CategoryGuide guide={selection.guide} category={selection.landing.category} language={language} subcategory={selection.landing.child?.id} />}
         </div>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { ATTRIBUTE_SCOPE_PREFIX, parseAttributeScopes, type AttributeScopes } from '../../lib/attribute-scope';
 import { useEffect, useState } from 'react';
 import { Plus, Save, Trash2, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -30,10 +31,18 @@ export function AdminAttributes() {
   const [editId, setEditId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
+  const [scopes, setScopes] = useState<AttributeScopes>({});
+  const [selectedSubs, setSelectedSubs] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
 
   const load = async () => {
-    const { data } = await supabase.from('product_attributes').select('*').order('sort_order').order('name_ro');
-    setRows((data as ProductAttributeDefinition[] | null) ?? []);
+    const [definitions, scopeRows] = await Promise.all([
+      supabase.from('product_attributes').select('*').order('sort_order').order('name_ro'),
+      supabase.from('site_settings').select('key,value').like('key', ATTRIBUTE_SCOPE_PREFIX + '%'),
+    ]);
+    if (definitions.error || scopeRows.error) { setMessage(l('Nu se pot încărca filtrele.', 'Не удалось загрузить фильтры.')); return; }
+    setRows((definitions.data as ProductAttributeDefinition[] | null) ?? []);
+    setScopes(parseAttributeScopes(scopeRows.data || []));
   };
 
   useEffect(() => { load(); }, []);
@@ -42,12 +51,17 @@ export function AdminAttributes() {
     const { id, ...next } = row;
     setEditId(id);
     setForm(next);
+    setSelectedSubs(scopes[row.id] ?? categories.filter(c => !row.category_ids.length || row.category_ids.includes(c.id)).flatMap(c => c.subcategories.map(sub => `${c.id}/${sub.id}`)));
+    setMessage('');
     setOpen(true);
   };
 
   const save = async () => {
+    if (saving) return;
+    setSaving(true);
     const payload = {
       ...form,
+      category_ids: [...new Set(selectedSubs.map(key => key.split('/')[0]))],
       code: editId ? form.code : `attribute_${crypto.randomUUID().replaceAll('-', '')}`,
       unit: form.unit_ru?.trim() || form.unit_ro?.trim() || null,
       unit_ro: form.unit_ro?.trim() || null,
@@ -56,9 +70,17 @@ export function AdminAttributes() {
         ? (form.options ?? []).map((option) => option.trim()).filter(Boolean)
         : [],
     };
-    const { error } = editId
-      ? await supabase.from('product_attributes').update(payload).eq('id', editId)
-      : await supabase.from('product_attributes').insert(payload);
+    const result = editId
+      ? await supabase.from('product_attributes').update(payload).eq('id', editId).select('id').single()
+      : await supabase.from('product_attributes').insert(payload).select('id').single();
+    let error = result.error;
+    if (!error && result.data) {
+      setEditId(result.data.id);
+      setForm(current => ({ ...current, code: payload.code }));
+      const savedScope = await supabase.from('site_settings').upsert({ key: ATTRIBUTE_SCOPE_PREFIX + result.data.id, value: JSON.stringify(selectedSubs) }, { onConflict: 'key' });
+      error = savedScope.error;
+    }
+    setSaving(false);
     setMessage(error ? error.message : l('Caracteristica a fost salvată', 'Характеристика сохранена'));
     if (!error) {
       setOpen(false);
@@ -74,13 +96,8 @@ export function AdminAttributes() {
     load();
   };
 
-  const toggleCategory = (categoryId: string) => {
-    setForm((current) => ({
-      ...current,
-      category_ids: current.category_ids.includes(categoryId)
-        ? current.category_ids.filter((id) => id !== categoryId)
-        : [...current.category_ids, categoryId],
-    }));
+  const toggleSubcategory = (key: string) => {
+    setSelectedSubs(current => current.includes(key) ? current.filter(id => id !== key) : [...current, key]);
   };
 
   return (
@@ -89,11 +106,11 @@ export function AdminAttributes() {
         <div>
           <h1 className="text-xl admin-ink">{l('Caracteristici și filtre', 'Характеристики и фильтры')}</h1>
           <p className="text-xs admin-muted mt-1">
-            {l('Configurați câmpurile disponibile pentru fiecare categorie.', 'Настройте поля, доступные для каждой категории.')}
+            {l('Configurați câmpurile disponibile pentru fiecare subcategorie.', 'Настройте поля, доступные для каждой подкатегории.')}
           </p>
         </div>
         <button
-          onClick={() => { setEditId(null); setForm(EMPTY); setOpen(true); }}
+          onClick={() => { setEditId(null); setForm(EMPTY); setSelectedSubs([]); setOpen(true); }}
           className="flex items-center gap-2 admin-solid admin-on-solid px-4 py-2 !text-xs  "
         >
           <Plus className="w-3.5 h-3.5" />
@@ -113,7 +130,7 @@ export function AdminAttributes() {
             <button onClick={() => edit(row)} className="flex-1 text-left min-w-0">
               <div className="text-sm admin-ink">{lang === 'ru' ? row.name_ru : row.name_ro}</div>
               <div className="text-xs admin-muted mt-0.5">
-                {row.value_type}{(lang === 'ru' ? row.unit_ru : row.unit_ro) || row.unit ? ` · ${(lang === 'ru' ? row.unit_ru : row.unit_ro) || row.unit}` : ''} · {row.category_ids.length} cat.
+                {row.value_type}{(lang === 'ru' ? row.unit_ru : row.unit_ro) || row.unit ? ` · ${(lang === 'ru' ? row.unit_ru : row.unit_ro) || row.unit}` : ''} · {(scopes[row.id] ?? categories.filter(c => !row.category_ids.length || row.category_ids.includes(c.id)).flatMap(c => c.subcategories.map(sub => sub.id))).length} {l('subcat.', 'подкат.')}
               </div>
             </button>
             <span className={`text-xs px-2 py-1 ${row.filter_enabled ? 'admin-solid admin-on-solid' : 'admin-muted-surface admin-muted'}`}>
@@ -134,6 +151,7 @@ export function AdminAttributes() {
               <button onClick={() => setOpen(false)}><X className="w-5 h-5" /></button>
             </div>
 
+            {message && <p role="status" className="text-sm mb-4">{message}</p>}
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Field label="Nume RO" placeholder="De ex.: Greutatea maximă a utilizatorului" value={form.name_ro} onChange={(name_ro) => setForm({ ...form, name_ro })} />
@@ -195,14 +213,22 @@ export function AdminAttributes() {
               </div>
 
               <div>
-                <p className="text-xs admin-muted mb-2">{l('Categorii', 'Категории')}</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {categories.map((category) => (
-                    <label key={category.id} className="flex items-center gap-2 border admin-border px-3 py-2 text-xs">
-                      <input type="checkbox" checked={form.category_ids.includes(category.id)} onChange={() => toggleCategory(category.id)} />
-                      {category.name[lang]}
-                    </label>
-                  ))}
+                <p className="text-xs admin-muted mb-2">{l('Subcategorii', 'Подкатегории')}</p>
+                <p className="text-xs admin-muted mb-3">{l('Selectați subcategoriile în care apare filtrul. Fără selecție, filtrul este ascuns.', 'Выберите подкатегории для фильтра. Без выбора фильтр скрыт.')}</p>
+                {message && <p role="status" className="text-sm mb-4">{message}</p>}
+            <div className="space-y-4">
+                  {categories.map(category => <fieldset key={category.id}>
+                    <legend className="text-sm mb-2">{category.name[lang]}</legend>
+                    <div className="grid grid-cols-2 gap-2">
+                      {category.subcategories.map(sub => {
+                        const key = `${category.id}/${sub.id}`;
+                        return <label key={key} className="flex items-center gap-2 border admin-border px-3 py-2 text-xs">
+                          <input type="checkbox" checked={selectedSubs.includes(key)} onChange={() => toggleSubcategory(key)} />
+                          {sub.name[lang]}
+                        </label>;
+                      })}
+                    </div>
+                  </fieldset>)}
                 </div>
               </div>
 
@@ -214,7 +240,7 @@ export function AdminAttributes() {
                 <input type="checkbox" checked={form.filter_enabled} disabled={form.value_type === 'text'} onChange={(event) => setForm({ ...form, filter_enabled: event.target.checked })} />
                 {l('Afișează ca filtru în catalog', 'Показывать как фильтр в каталоге')}
               </label>
-              <button onClick={save} className="w-full flex items-center justify-center gap-2 admin-solid admin-on-solid py-3 !text-xs  ">
+              <button onClick={save} disabled={saving} className="w-full flex items-center justify-center gap-2 admin-solid admin-on-solid py-3 !text-xs  ">
                 <Save className="w-4 h-4" />
                 {l('Salvează', 'Сохранить')}
               </button>

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
+import Script from 'next/script';
 import type { ReactNode } from 'react';
 import './next.css';
 
@@ -33,7 +34,17 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <link rel="preload" href="/fonts/inter/InterLatinCore.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         {language === 'ru' && <link rel="preload" href="/fonts/inter/InterCyrillicCore.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />}
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <Script src="https://www.googletagmanager.com/gtag/js?id=G-8JEDJLP2LM" strategy="afterInteractive" />
+        <Script id="google-tag" strategy="afterInteractive">{`
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+          gtag('config', 'G-8JEDJLP2LM');
+          gtag('config', 'AW-18096324282');
+        `}</Script>
+      </body>
     </html>
   );
 }

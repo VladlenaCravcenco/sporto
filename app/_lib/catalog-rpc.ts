@@ -1,3 +1,5 @@
+import { stockFirstCatalog } from './stock-first-catalog';
+import { ATTRIBUTE_SCOPE_PREFIX, parseAttributeScopes, attributeApplies } from '../../src/lib/attribute-scope';
 import { searchCatalog } from './search-catalog';
 import { createClient } from '@supabase/supabase-js';
 import { getSupabasePublicConfig } from './supabase-env';
@@ -30,6 +32,12 @@ const definitions = publicSnapshot(async () => {
   }
 });
 
+const attributeScopes = publicSnapshot(async () => {
+  const { data, error } = await database().from('site_settings').select('key,value').like('key', ATTRIBUTE_SCOPE_PREFIX + '%');
+  if (error) throw error;
+  return parseAttributeScopes(data || []);
+});
+
 export async function getRpcCatalog(query: CatalogQuery, page: number, sort: CatalogSort, language: CatalogLanguage) {
   const filters: Record<string, unknown> = Object.fromEntries(Object.entries(query).filter(([key, value]) =>
     value !== undefined && (['category','subcategory','brand','stock','sale','warranty','minPrice','maxPrice'].includes(key) || key.startsWith('attr.'))));
@@ -39,14 +47,31 @@ export async function getRpcCatalog(query: CatalogQuery, page: number, sort: Cat
   }
   const search = (valuesOf(query, 'search')[0] || '').trim();
   if (search) filters.searchSpec = prepareSearchQuery(search);
-  const [categories, allDefinitions] = await Promise.all([getCatalogNavigation(), definitions()]);
+  const [categories, allDefinitions, scopes] = await Promise.all([getCatalogNavigation(), definitions(), attributeScopes()]);
+  const selectedSubs = valuesOf(query, 'subcategory');
+  const selectedCats = valuesOf(query, 'category');
+  const applicableDefinitions = allDefinitions.filter(def => categories.some(category =>
+    (!selectedCats.length || selectedCats.includes(category.id)) && category.subcategories.some(sub =>
+      selectedSubs.includes(sub.id) && attributeApplies(def.id, def.category_ids || [], scopes, category.id, sub.id))));
+  const applicableKeys = new Set(applicableDefinitions.map(def => 'attr.' + def.id));
+  const cleanQuery = { ...query };
+  for (const key of Object.keys(cleanQuery)) {
+    if (key.startsWith('attr.') && !applicableKeys.has(key)) { delete cleanQuery[key]; delete filters[key]; }
+  }
   let data: CatalogResponse;
   if (search) {
-    data = await searchCatalog(database(), query, page, sort, language, allDefinitions);
+    data = await searchCatalog(database(), cleanQuery, page, sort, language, applicableDefinitions);
   } else {
-    const response = await database().rpc('sporto_catalog_v1', { filters, page_number: page, sort_order: sort, locale: language });
-    if (response.error) throw response.error;
-    data = response.data as CatalogResponse;
+    const request = async (requestFilters: Record<string, unknown>, requestPage: number) => {
+      const response = await database().rpc('sporto_catalog_v1', { filters: requestFilters, page_number: requestPage, sort_order: sort, locale: language });
+      if (response.error) throw response.error;
+      return response.data as CatalogResponse;
+    };
+    data = await request(filters, page);
+    if (sort === 'recommended' && valuesOf(query, 'stock').length !== 1) {
+      data = await stockFirstCatalog<CatalogProduct, CatalogResponse>(data, page,
+        (stock, groupPage) => request({ ...filters, stock }, groupPage));
+    }
   }
   if (!data || !Array.isArray(data.products) || !Array.isArray(data.facets) || !Number.isFinite(data.totalProducts))
     throw new Error('Invalid catalog RPC response');
@@ -62,17 +87,17 @@ export async function getRpcCatalog(query: CatalogQuery, page: number, sort: Cat
     groups.push({ key, label, options: options.map(option => ({ ...option, count: counts.get(key)?.get(option.value) || 0 })) });
   const ro = language === 'ro';
   const cats = valuesOf(query, 'category');
-  group('category', ro ? 'Categorii' : 'Категории', categories.map(c => ({ value: c.id, label: c.name[language] })));
-  if (cats.length) group('subcategory', ro ? 'Subcategorii' : 'Подкатегории',
-    categories.filter(c => cats.includes(c.id)).flatMap(c => c.subcategories.map(s => ({ value: s.id, label: s.name[language] }))));
-  group('sale', ro ? 'Promoții' : 'Акции', [{ value: 'true', label: ro ? 'Doar produse la reducere' : 'Только со скидкой' }]);
   group('stock', ro ? 'Disponibilitate' : 'Наличие', [
     { value: 'inStock', label: ro ? 'În stoc' : 'В наличии' },
     { value: 'onOrder', label: ro ? 'La comandă' : 'Под заказ' },
   ]);
+  group('category', ro ? 'Categorii' : 'Категории', categories.map(c => ({ value: c.id, label: c.name[language] })));
+  if (cats.length) group('subcategory', ro ? 'Subcategorii' : 'Подкатегории',
+    categories.filter(c => cats.includes(c.id)).flatMap(c => c.subcategories.map(s => ({ value: s.id, label: s.name[language] }))));
+  group('sale', ro ? 'Promoții' : 'Акции', [{ value: 'true', label: ro ? 'Doar produse la reducere' : 'Только со скидкой' }]);
   group('brand', ro ? 'Brand' : 'Бренд', [...(counts.get('brand')?.keys() || [])].sort().map(value => ({value,label:value})));
   group('warranty', ro ? 'Garanție' : 'Гарантия', [{ value: 'true', label: ro ? 'Cu garanție' : 'С гарантией' }]);
-  for (const def of allDefinitions) {
+  for (const def of applicableDefinitions) {
     if (cats.length && def.category_ids?.length && !def.category_ids.some(id => cats.includes(id))) continue;
     const key = 'attr.' + def.id;
     const options = [...(counts.get(key)?.keys() || [])].sort((a,b) =>

@@ -1,3 +1,4 @@
+import { ATTRIBUTE_SCOPE_PREFIX, parseAttributeScopes, attributeApplies } from '../../lib/attribute-scope';
 import { useEffect, useMemo, useState } from 'react';
 import { fetchAllSupabaseRows, supabase } from '../../lib/supabase';
 
@@ -40,7 +41,7 @@ export function getAttributeUnit(attribute: ProductAttributeDefinition, language
   return (language === 'ro' ? attribute.unit_ro : attribute.unit_ru) || attribute.unit || '';
 }
 
-export function useProductAttributeDefinitions(category?: string, includeInactive = false) {
+export function useProductAttributeDefinitions(category?: string, includeInactive = false, subcategory?: string) {
   const [attributes, setAttributes] = useState<ProductAttributeDefinition[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -51,15 +52,18 @@ export function useProductAttributeDefinitions(category?: string, includeInactiv
     (async () => {
       let query = supabase.from('product_attributes').select('*').order('sort_order').order('name_ro');
       if (!includeInactive) query = query.eq('active', true);
-      if (category) query = query.contains('category_ids', [category]);
-      const { data, error } = await query;
+      const [{ data, error }, scopeResult] = await Promise.all([
+        query,
+        supabase.from('site_settings').select('key,value').like('key', ATTRIBUTE_SCOPE_PREFIX + '%'),
+      ]);
       if (cancelled) return;
-      setAttributes(error ? [] : ((data as ProductAttributeDefinition[] | null) ?? []));
+      const scopes = parseAttributeScopes(scopeResult.data || []);
+      setAttributes(error || scopeResult.error ? [] : ((data as ProductAttributeDefinition[] | null) ?? []).filter(def => !category || attributeApplies(def.id, def.category_ids || [], scopes, category, subcategory || '')));
       setLoading(false);
     })();
 
     return () => { cancelled = true; };
-  }, [category, includeInactive]);
+  }, [category, includeInactive, subcategory]);
 
   return { attributes, loading };
 }
