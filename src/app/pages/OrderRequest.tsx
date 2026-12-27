@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { SeoHead } from '../components/SeoHead';
-import { trackGoogleAdsLead } from '../../lib/googleAds';
+import { track, pendingOrder } from '../../lib/analytics';
 import { OrderRequestSubmissionError, submitOrderRequest } from '../../lib/orderRequests';
 import { createClient as createAuthClient } from '../../../lib/supabase/client';
 import { useCustomerSession } from '../hooks/useCustomerSession';
@@ -177,7 +177,8 @@ export function OrderRequest() {
         notes:           guest.notes,
       });
       clearCart();
-      trackGoogleAdsLead();
+      pendingOrder();
+      track('generate_lead');
       setStep('success');
     } catch (error) {
       showSubmissionError(error);

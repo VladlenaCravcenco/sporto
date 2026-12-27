@@ -71,6 +71,7 @@ export interface ProductRow {
 }
 
 export interface BannerRow {
+  dim_background?: boolean;
   id: string;
   title_ro: string | null;
   title_ru: string | null;

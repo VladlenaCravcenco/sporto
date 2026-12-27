@@ -1,24 +1,23 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { checkReceipts } from '@/src/lib/analytics';
 import { X } from 'lucide-react';
 import type { Language } from './HeaderPreview';
 
-type Consent = 'accepted' | 'declined';
-
-const cookieName = 'sporto_cookie_consent';
+import { consentCookie as cookieName, permissions, type Consent } from '@/src/lib/tracking';
 const cookieLifetime = 60 * 60 * 24 * 180;
 
 const copy = {
   ro: {
-    text: 'Folosim cookie-uri esențiale pentru funcționarea site-ului și pentru păstrarea preferințelor. Analiza externă nu este activată în prezent.',
+    text: 'Folosim cookie-uri esențiale pentru funcționarea site-ului și pentru păstrarea preferințelor. Cu acordul dvs., folosim Google Analytics pentru statistici și Meta Pixel, Conversions API și Google Ads pentru publicitate. Puteți modifica alegerea în subsol.',
     accept: 'Accept',
     decline: 'Refuz',
     policy: 'Politica de confidențialitate',
     close: 'Închide fără a accepta',
   },
   ru: {
-    text: 'Мы используем необходимые cookies для работы сайта и сохранения настроек. Внешняя аналитика сейчас не подключена.',
+    text: 'Мы используем необходимые cookies для работы сайта и сохранения настроек. С вашего согласия используем Google Analytics для статистики, Meta Pixel, Conversions API и Google Ads для рекламы. Изменить выбор можно внизу страницы.',
     accept: 'Принять',
     decline: 'Отказаться',
     policy: 'Политика конфиденциальности',
@@ -31,7 +30,7 @@ function readConsent(): Consent | null {
     .split('; ')
     .find(item => item.startsWith(`${cookieName}=`))
     ?.split('=')[1];
-  return value === 'accepted' || value === 'declined' ? value : null;
+  return value === 'both' || value === 'none' || value === 'analytics' || value === 'ads' ? value : null;
 }
 
 function saveConsent(value: Consent) {
@@ -41,6 +40,8 @@ function saveConsent(value: Consent) {
 
 export function CookieConsent({ language, initialConsent }: { language: Language; initialConsent: Consent | null }) {
   const [consent, setConsent] = useState<Consent | null>(initialConsent);
+  const [custom, setCustom] = useState(false);
+  const [options, setOptions] = useState(permissions(initialConsent || undefined));
   const text = copy[language];
   const notice = useRef<HTMLElement>(null);
 
@@ -58,6 +59,8 @@ export function CookieConsent({ language, initialConsent }: { language: Language
     setConsent(readConsent());
 
     function reopenSettings() {
+      setOptions(permissions(readConsent() || undefined));
+      setCustom(true);
       setConsent(null);
     }
 
@@ -66,7 +69,23 @@ export function CookieConsent({ language, initialConsent }: { language: Language
   }, []);
 
   function choose(value: Consent) {
+    const previous = readConsent();
     saveConsent(value);
+    setCustom(false);
+    if (previous && previous !== 'none' && value !== previous) {
+      const next = permissions(value);
+      if (!next.ads) window.fbq?.('consent', 'revoke');
+      for (const cookie of document.cookie.split('; ')) {
+        const name = cookie.split('=')[0];
+        if ((!next.analytics && /^_ga($|_)|^_gid$/.test(name)) || (!next.ads && /^(_fb[cp]$|_gcl_)/.test(name))) {
+          for (const domain of ['', '; Domain=' + location.hostname, '; Domain=sporto.md']) {
+            document.cookie = name + '=; Max-Age=0; Path=/' + domain;
+          }
+        }
+      }
+      void checkReceipts(true).finally(() => window.location.reload());
+      return;
+    }
     setConsent(value);
     window.dispatchEvent(new CustomEvent('sporto:cookie-consent', { detail: value }));
   }
@@ -89,14 +108,19 @@ export function CookieConsent({ language, initialConsent }: { language: Language
               </a>
             </p>
 
-            <div className="flex items-center gap-2 flex-shrink-0">
-              <button type="button" onClick={() => choose('declined')} className="text-xs font-medium text-gray-600 hover:text-gray-900 px-4 py-2.5 border border-gray-200 hover:border-gray-400 transition-colors">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {custom ? <>
+                <label><input type="checkbox" checked={options.analytics} onChange={e => setOptions({ ...options, analytics: e.target.checked })} /> {language === 'ru' ? 'Аналитика' : 'Analiză'}</label>
+                <label><input type="checkbox" checked={options.ads} onChange={e => setOptions({ ...options, ads: e.target.checked })} /> {language === 'ru' ? 'Реклама' : 'Publicitate'}</label>
+                <button type="button" className="underline p-2" onClick={() => choose(options.analytics ? options.ads ? 'both' : 'analytics' : options.ads ? 'ads' : 'none')}>{language === 'ru' ? 'Сохранить' : 'Salvează'}</button>
+              </> : <button type="button" className="underline p-2" onClick={() => setCustom(true)}>{language === 'ru' ? 'Настроить' : 'Setări'}</button>}
+              <button type="button" onClick={() => choose('none')} className="text-xs font-medium text-gray-600 hover:text-gray-900 px-4 py-2.5 border border-gray-200 hover:border-gray-400 transition-colors">
                 {text.decline}
               </button>
-              <button type="button" onClick={() => choose('accepted')} className="text-xs font-semibold text-white bg-black hover:bg-gray-800 px-5 py-2.5 transition-colors">
+              <button type="button" onClick={() => choose('both')} className="text-xs font-semibold text-white bg-black hover:bg-gray-800 px-5 py-2.5 transition-colors">
                 {text.accept}
               </button>
-              <button type="button" onClick={() => choose('declined')} className="text-gray-600 hover:text-black transition-colors ml-1 w-10 h-10 flex items-center justify-center" aria-label={text.close} title={text.close}>
+              <button type="button" onClick={() => choose('none')} className="text-gray-600 hover:text-black transition-colors ml-1 w-10 h-10 flex items-center justify-center" aria-label={text.close} title={text.close}>
                 <X className="w-4 h-4" />
               </button>
             </div>

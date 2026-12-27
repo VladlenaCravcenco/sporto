@@ -1,3 +1,5 @@
+import { StoreAnalytics } from '../_components/StoreAnalytics';
+import { consentCookie, permissions, pixelId } from '@/src/lib/tracking';
 import { getCategoryIconData } from '../_lib/category-icon-data';
 import { Suspense } from 'react';
 import { cookies } from 'next/headers';
@@ -32,8 +34,8 @@ export default async function PublicLocaleLayout({
   if (!languages.has(lang as Language)) notFound();
   const requestHeaders = await headers();
   await validatePublicRoute(requestHeaders.get('x-sporto-pathname') || '', requestHeaders.get('x-sporto-search') || '', lang as Language);
-  const consentValue = (await cookies()).get('sporto_cookie_consent')?.value;
-  const initialConsent = consentValue === 'accepted' || consentValue === 'declined' ? consentValue : null;
+  const consentValue = (await cookies()).get(consentCookie)?.value;
+  const initialConsent = consentValue === 'both' || consentValue === 'none' || consentValue === 'analytics' || consentValue === 'ads' ? consentValue : null;
   const [footerData, popupData, catalogNavigation] = await Promise.all([
     getFooterData(),
     PROMO_POPUP_ENABLED ? getPopupData() : Promise.resolve(null),
@@ -42,6 +44,11 @@ export default async function PublicLocaleLayout({
 
   return (
     <div lang={lang} className="min-h-screen bg-[#f5f6f7]">
+      {process.env.NODE_ENV === 'production' && process.env.NEXT_PUBLIC_ANALYTICS_DISABLED !== 'true' && permissions(consentValue).ads && (
+        <noscript><img alt="" width="1" height="1" style={{ display: 'none' }}
+          src={`https://www.facebook.com/tr?id=${pixelId}&ev=PageView&noscript=1`} /></noscript>
+      )}
+      <Suspense fallback={null}><StoreAnalytics /></Suspense>
       <HeaderPreview language={lang as Language} categories={catalogNavigation} contacts={footerData} categoryIcons={getCategoryIconData(catalogNavigation)} />
       <main className="min-h-[100svh]"><Suspense fallback={null}><PageBreadcrumbs categories={catalogNavigation} /></Suspense>{children}</main>
       <FooterPreview language={lang as Language} contacts={footerData} />

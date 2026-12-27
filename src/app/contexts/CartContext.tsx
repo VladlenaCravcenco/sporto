@@ -1,3 +1,4 @@
+import { cartData, track } from '../../lib/analytics';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
 export interface CartItem {
@@ -64,6 +65,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     } else {
       saveCart([...cart, { ...item, quantity: 1 }]);
     }
+    track('add_to_cart', cartData([{ ...item, quantity: 1 }]));
   };
 
   const removeFromCart = (id: string) => {
@@ -71,11 +73,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateQuantity = (id: string, delta: number) => {
+    const current = readCart();
+    const added = current.find(item => item.id === id);
     saveCart(
-      readCart().map((c) =>
+      current.map((c) =>
         c.id === id ? { ...c, quantity: Math.max(1, c.quantity + delta) } : c
       )
     );
+    if (added && delta > 0) track('add_to_cart', cartData([{ ...added, quantity: delta }]));
   };
 
   const clearCart = () => saveCart([]);

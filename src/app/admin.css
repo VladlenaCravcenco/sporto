@@ -1,5 +1,5 @@
 /* Admin-only presentation; storefront styles and data behavior stay separate. */
-.admin-shell { --admin-border:#e5e5e5; --admin-ink:#242424; --admin-muted:#6b6b6b; --admin-accent:#D7193F; --admin-brand-fill:#D7193F; --admin-focus:#737373; color:var(--admin-ink); background:var(--admin-bg); min-height:100vh; font-size:13px; }
+.admin-shell { --admin-border:#e5e5e5; --admin-ink:#242424; --admin-muted:#6b6b6b; --admin-accent:var(--color-brand); --admin-brand-fill:var(--color-brand); --admin-focus:#737373; color:var(--admin-ink); background:var(--admin-bg); min-height:100vh; font-size:13px; }
 .admin-shell *, .admin-shell *::before, .admin-shell *::after { box-sizing:border-box; }
 .admin-shell :where(a,button,input,select,summary):focus-visible { outline:2px solid var(--admin-focus); outline-offset:3px; }
 .admin-sidebar { display:none; }
@@ -114,7 +114,7 @@
 body:has(.admin-mobile-menu[open]) { overflow:hidden; }
 
 .admin-shell { --admin-surface:#fff; --admin-bg:#f7f7f7; --admin-hover:#f0f0f0; --admin-active-bg:#eeeeee; --admin-active-ink:#262626; color-scheme:light; }
-.admin-shell[data-admin-theme=dark] { --admin-surface:#202020; --admin-bg:#161616; --admin-hover:#2c2c2c; --admin-border:#3b3b3b; --admin-ink:#f0f0f0; --admin-muted:#b0b0b0; --admin-active-bg:#333333; --admin-active-ink:#f5f5f5; --admin-accent:#D98791; --admin-focus:#b5b5b5; color-scheme:dark; }
+.admin-shell[data-admin-theme=dark] { --admin-surface:#202020; --admin-bg:#161616; --admin-hover:#2c2c2c; --admin-border:#3b3b3b; --admin-ink:#f0f0f0; --admin-muted:#b0b0b0; --admin-active-bg:#333333; --admin-active-ink:#f5f5f5; --admin-accent:var(--color-brand); --admin-focus:#b5b5b5; color-scheme:dark; }
 .admin-editor-panels { display:flex; height:calc(100dvh - 48px); min-width:0; }
 .admin-editor-pane { background:var(--admin-surface); color:var(--admin-ink); }
 .admin-editor-panels > .admin-editor-pane { width: min(46%,520px); flex-shrink:0; overflow-y:auto; border-right:1px solid var(--admin-border); }

@@ -1,7 +1,7 @@
 import { usePublicPageData } from '../contexts/PublicPageData';
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
-import { CONTACTS } from '../../lib/contacts';
+import { CONTACTS, contactMapLinks } from '../../lib/contacts';
 
 export type SocialType =
   | 'instagram' | 'facebook' | 'tiktok' | 'youtube'
@@ -17,7 +17,7 @@ export const SOCIAL_CONFIG: Record<SocialType, { label: string; color: string; h
   instagram: { label: 'Instagram', color: '#E1306C', hoverClass: 'hover:text-pink-400'   },
   facebook:  { label: 'Facebook',  color: '#1877F2', hoverClass: 'hover:text-blue-400'   },
   tiktok:    { label: 'TikTok',    color: '#111111', hoverClass: 'hover:text-white'       },
-  youtube:   { label: 'YouTube',   color: '#FF0000', hoverClass: 'hover:text-red-400'     },
+  youtube:   { label: 'YouTube',   color: 'var(--color-brand)', hoverClass: 'hover:text-red-400'     },
   linkedin:  { label: 'LinkedIn',  color: '#0A66C2', hoverClass: 'hover:text-blue-300'   },
   telegram:  { label: 'Telegram',  color: '#29A8EB', hoverClass: 'hover:text-sky-400'    },
   whatsapp:  { label: 'WhatsApp',  color: '#25D366', hoverClass: 'hover:text-green-400'  },
@@ -115,6 +115,7 @@ function normalizeContacts(settings: Record<string, string>): ContactsData {
   return {
     ...FALLBACK,
     ...obj,
+    ...contactMapLinks(obj.address_ro),
     telegram: obj.telegram || socials.find(s => s.type === 'telegram')?.url || FALLBACK.telegram,
     whatsapp: obj.whatsapp || socials.find(s => s.type === 'whatsapp')?.url || FALLBACK.whatsapp,
     viber: obj.viber || socials.find(s => s.type === 'viber')?.url || FALLBACK.viber,

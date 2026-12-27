@@ -24,7 +24,7 @@ import emailjs from '@emailjs/browser';
 import { PhoneInput } from '../components/PhoneInput';
 import { SeoHead, SEO_PAGES, LOCAL_BUSINESS_JSON_LD } from '../components/SeoHead';
 import { supabase } from '../../lib/supabase';
-import { trackGoogleAdsLead } from '../../lib/googleAds';
+import { track } from '../../lib/analytics';
 
 type Lang = 'ro' | 'ru';
 
@@ -257,9 +257,10 @@ export function Contacts() {
     e.preventDefault();
     if (!validate()) return;
     setSubmitting(true);
+    let saved = false;
 
     try {
-      await supabase.from('contact_requests').insert({
+      const { error } = await supabase.from('contact_requests').insert({
         client_type:  form.clientType,
         name:         form.name,
         company:      form.company || null,
@@ -268,7 +269,8 @@ export function Contacts() {
         request_type: form.type,
         message:      form.message || null,
         created_at:   new Date().toISOString(),
-      }).then(() => {});
+      });
+      saved = !error;
 
       if (isEmailConfigured() && EMAILJS.tplAdmin) {
         emailjs.init({ publicKey: EMAILJS.publicKey });
@@ -286,12 +288,16 @@ export function Contacts() {
           total_price:      '—',
           items_list:       `Тип сотрудничества: ${form.type}\nСообщение: ${form.message || '—'}`,
           admin_url:        `${window.location.origin}/admin`,
-        }).catch(() => {});
+        }).then(() => { saved = true; }).catch(() => {});
       }
     } catch {}
 
-    trackGoogleAdsLead();
     setSubmitting(false);
+    if (!saved) {
+      window.alert(language === 'ru' ? 'Не удалось отправить заявку. Попробуйте ещё раз.' : 'Cererea nu a fost trimisă. Încercați din nou.');
+      return;
+    }
+    track('generate_lead');
     setDone(true);
   };
 

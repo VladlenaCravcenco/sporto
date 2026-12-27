@@ -1,6 +1,8 @@
+import { NextRequest, NextResponse } from "next/server";
+import { receiptCookie, rememberOrder, retention } from "@/lib/marketing";
 import handler from '../../../api/order-request';
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   // Bound the streamed body before parsing, including requests without a
   // Content-Length header. The existing handler retains validation/rate limits.
   const reader = request.body?.getReader();
@@ -29,5 +31,13 @@ export async function POST(request: Request) {
     setHeader: (name, value) => { headers.set(name, value); },
     status: code => ({ json: value => { status = code; body = value; } }),
   });
-  return Response.json(body, { status, headers });
+  const response = NextResponse.json(body, { status, headers });
+  const orderId = (body as { orderId?: string }).orderId;
+  if (status === 201 && orderId) {
+    try {
+      const visitor = await rememberOrder(request, orderId);
+      if (visitor) response.cookies.set(receiptCookie, visitor, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: retention });
+    } catch { console.warn("[analytics] Could not link order to consent"); }
+  }
+  return response;
 }

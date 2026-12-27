@@ -1,7 +1,18 @@
-/* SPORTO: brand accents are distinct from selection and error states. */
+/* One accent for storefront, promotions and admin controls. */
 @theme {
   --color-brand: #D7193F;
-  --color-brand-hover: #B91435;
+  --color-brand-hover: var(--color-brand);
+  --color-red-100: var(--color-brand-soft);
+  --color-red-200: var(--color-brand);
+  --color-red-300: var(--color-brand);
+  --color-red-400: var(--color-brand);
+  --color-red-500: var(--color-brand);
+  --color-red-600: var(--color-brand);
+  --color-red-700: var(--color-brand);
+  --color-red-800: var(--color-brand);
+  --color-red-900: var(--color-brand);
+  --color-red-950: var(--color-brand);
+  --color-red-50: var(--color-brand-soft);
   --color-brand-soft: #F8ECEE;
   --color-gray-50: #fafafa;
   --color-gray-100: #f5f5f5;

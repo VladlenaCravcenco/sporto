@@ -178,6 +178,15 @@ export function PrivacyPolicy() {
   const content = C[language as Lang];
   const managed = usePageContent('privacy');
 
+  const cookieDetails = (
+    <section className="max-w-4xl mx-auto px-4 py-8 text-sm leading-relaxed">
+      <h2 className="text-xl mb-3">{language === 'ru' ? 'Настройки cookies' : 'Setări cookie'}</h2>
+      <p>{language === 'ru'
+        ? 'С вашего согласия Google Analytics 4 измеряет посещения и действия в магазине. Отдельное согласие на рекламу разрешает Meta Pixel и Conversions API. Для измерения рекламы передаются сведения о просмотренных страницах, поиске, товарах и заказах, сумма покупки, идентификаторы браузера, IP-адрес и данные устройства. Выбор хранится 180 дней. Для подтверждения покупки сайт связывает заявку с браузером до 30 дней. Отозвать согласие можно через настройки cookies внизу страницы.'
+        : 'Cu acordul dvs., Google Analytics 4 măsoară vizitele și acțiunile în magazin. Consimțământul separat pentru publicitate permite Meta Pixel și Conversions API. Pentru măsurarea publicității se transmit paginile vizitate, căutările, date despre produse și comenzi, valoarea achiziției, identificatorii browserului, adresa IP și datele dispozitivului. Preferințele se păstrează 180 de zile. Pentru confirmarea achiziției, site-ul asociază cererea cu browserul timp de până la 30 de zile. Vă puteți retrage acordul în setările cookie din subsol.'}</p>
+    </section>
+  );
+
   if (managed) {
     const managedBody = language === 'ro' ? managed.content_ro : managed.content_ru;
 
@@ -204,6 +213,7 @@ export function PrivacyPolicy() {
             </div>
           </div>
         </section>
+        {cookieDetails}
         <LegalMarkdownContent
           content={managedBody}
           tocTitle={language === 'ro' ? 'Cuprins' : 'Содержание'}
@@ -311,6 +321,7 @@ export function PrivacyPolicy() {
           </div>
         </div>
       </section>
+      {cookieDetails}
 
     </div>
   );

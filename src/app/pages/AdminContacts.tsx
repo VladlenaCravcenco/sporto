@@ -36,7 +36,7 @@ const SOCIAL_CONFIG: Record<SocialType, { label: string; color: string; placehol
   instagram: { label: 'Instagram', color: '#E1306C', placeholder: 'https://instagram.com/sporto.md',     icon: '📸' },
   facebook:  { label: 'Facebook',  color: '#1877F2', placeholder: 'https://facebook.com/sporto.md',      icon: '👥' },
   tiktok:    { label: 'TikTok',    color: '#111111', placeholder: 'https://tiktok.com/@sporto.md',       icon: '🎵' },
-  youtube:   { label: 'YouTube',   color: '#FF0000', placeholder: 'https://youtube.com/@sporto',         icon: '▶️' },
+  youtube:   { label: 'YouTube',   color: 'var(--color-brand)', placeholder: 'https://youtube.com/@sporto',         icon: '▶️' },
   linkedin:  { label: 'LinkedIn',  color: '#0A66C2', placeholder: 'https://linkedin.com/company/sporto', icon: '💼' },
   telegram:  { label: 'Telegram',  color: '#29A8EB', placeholder: 'https://t.me/sporto_md',              icon: '✈️' },
   whatsapp:  { label: 'WhatsApp',  color: '#25D366', placeholder: 'https://wa.me/37361262777',           icon: '💬' },

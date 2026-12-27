@@ -1,5 +1,6 @@
 'use client';
-
+import { localBanners, bannerDraftKey, readBannerDrafts } from '../../src/lib/localBanners';
+import { bannerText } from '../../src/lib/bannerText';
 import { observeCarouselVisibility } from './carousel-visibility';
 import { CatalogLink } from './CatalogLink';
 import { StoreImage } from '../../src/app/components/StoreImage';
@@ -28,7 +29,23 @@ interface HomeMigrationPreviewProps {
 
 const interval = 5500;
 
-function HeroSlider({ banners, language }: { banners: BannerRow[]; language: Language }) {
+function HeroSlider({ banners: initialBanners, language }: { banners: BannerRow[]; language: Language }) {
+  const [drafts, setDrafts] = useState<BannerRow[]>();
+  useEffect(() => {
+    if (!localBanners) return;
+    const refresh = () => {
+      setDrafts(readBannerDrafts(initialBanners).filter(row => row.active));
+      setActive(0);
+      setVisited(new Set([0]));
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === bannerDraftKey) refresh();
+    };
+    refresh();
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [initialBanners]);
+  const banners = drafts ?? initialBanners;
   const viewport = useRef<HTMLDivElement>(null);
   const localePath = (path = '') => `/${language}${path}`;
   const [active, setActive] = useState(0);
@@ -95,8 +112,7 @@ function HeroSlider({ banners, language }: { banners: BannerRow[]; language: Lan
   }
 
   const banner = banners[active];
-  const title = language === 'ro' ? banner.title_ro : banner.title_ru || banner.title_ro;
-  const subtitle = language === 'ro' ? banner.subtitle_ro : banner.subtitle_ru || banner.subtitle_ro;
+  const { title, subtitle } = bannerText(banner, language);
   const ctaText = language === 'ro'
     ? banner.cta_text_ro || 'Solicită Ofertă'
     : banner.cta_text_ru || 'Запросить предложение';
@@ -118,50 +134,41 @@ function HeroSlider({ banners, language }: { banners: BannerRow[]; language: Lan
               src={item.image_url}
               alt={language === 'ro' ? item.title_ro || '' : item.title_ru || item.title_ro || ''}
               className="absolute inset-0 w-full h-full object-cover"
-              style={{ opacity: 0.35 }}
+              style={{ opacity: item.dim_background !== false ? 0.35 : 1 }}
               loading="eager"
               fetchPriority={index === 0 ? 'high' : 'low'}
             />
           )}
-          <svg className="absolute inset-0 w-full h-full opacity-[0.04]" xmlns="http://www.w3.org/2000/svg">
+          {item.dim_background !== false && <svg className="absolute inset-0 w-full h-full opacity-[0.04]" xmlns="http://www.w3.org/2000/svg">
             <defs>
               <pattern id={`next-grid-${index}`} width="40" height="40" patternUnits="userSpaceOnUse">
                 <path d="M40 0 L0 0 0 40" fill="none" stroke="#fff" strokeWidth="0.5" />
               </pattern>
             </defs>
             <rect width="100%" height="100%" fill={`url(#next-grid-${index})`} />
-          </svg>
+          </svg>}
         </div>
       ))}
 
-      <div className="relative z-20 flex flex-col justify-between h-full p-10 md:p-14 lg:p-16 flex-1">
-        <div />
-        <div>
-          <h2 key={`title-${active}`} className={`text-3xl md:text-4xl lg:text-[3.25rem] text-white mb-6 leading-tight max-w-xl ${active > 0 ? 'motion-safe:animate-[fadeSlideUp_0.6s_ease_forwards]' : ''}`}>{title}</h2>
-          {subtitle && <p key={`subtitle-${active}`} className={`text-sm text-gray-300 mb-10 max-w-sm leading-relaxed ${active > 0 ? 'motion-safe:animate-[fadeSlideUp_0.7s_ease_forwards]' : ''}`}>{subtitle}</p>}
-          <div className="flex flex-wrap gap-3">
+      <div className="relative z-20 flex flex-col p-5 md:p-10 lg:p-16 flex-1">
+        <div className="flex-1 flex flex-col justify-center gap-6 pb-6">
+          {title && <h2 key={`title-${active}`} className={`text-3xl md:text-4xl lg:text-[3.25rem] text-white leading-tight max-w-xl ${active > 0 ? 'motion-safe:animate-[fadeSlideUp_0.6s_ease_forwards]' : ''}`}>{title}</h2>}
+          {subtitle && <p key={`subtitle-${active}`} className={`text-sm text-gray-300 max-w-sm leading-relaxed ${active > 0 ? 'motion-safe:animate-[fadeSlideUp_0.7s_ease_forwards]' : ''}`}>{subtitle}</p>}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
             <CatalogLink href={ctaHref} className="inline-flex items-center gap-2 bg-white text-black px-8 py-3 text-sm uppercase tracking-wider hover:bg-gray-100 transition-colors">
               {ctaText}<ArrowRight className="w-4 h-4" />
             </CatalogLink>
-            <CatalogLink href={localePath('/catalog')} className="inline-flex items-center gap-2 border border-white/30 text-white/70 px-8 py-3 text-sm uppercase tracking-wider hover:border-white hover:text-white transition-colors">
+            <CatalogLink href={localePath('/catalog')} className="inline-flex items-center gap-2 bg-transparent text-white px-8 py-3 text-sm uppercase tracking-wider hover:underline underline-offset-4">
               {language === 'ro' ? 'Vezi Catalogul' : 'Каталог'}<ArrowRight className="w-4 h-4" />
             </CatalogLink>
-          </div>
-        </div>
-
-        {banners.length > 1 && (
-          <div className="flex items-center gap-4 mt-8">
-            <div className="flex items-center gap-2">
-              {banners.map((item, index) => (
-                <button type="button" key={item.id} aria-label={`${language === 'ro' ? 'Diapozitiv' : 'Слайд'} ${index + 1}`} aria-pressed={index === active} onClick={() => navigate(index)} className="w-8 h-11 flex items-center justify-center"><span aria-hidden="true" className={`h-1 transition-all duration-300 ${index === active ? 'w-6 bg-white' : 'w-2 bg-gray-400 hover:bg-gray-300'}`} /></button>
-              ))}
-            </div>
+          {banners.length > 1 && (
             <div className="flex items-center gap-1 ml-auto">
-              <button aria-label="Previous slide" onClick={() => navigate(active - 1)} className="w-11 h-11 border border-white/30 flex items-center justify-center text-white/80 hover:text-white hover:border-white/70 transition-colors"><ChevronLeft className="w-3.5 h-3.5" /></button>
-              <button aria-label="Next slide" onClick={() => navigate(active + 1)} className="w-11 h-11 border border-white/30 flex items-center justify-center text-white/80 hover:text-white hover:border-white/70 transition-colors"><ChevronRight className="w-3.5 h-3.5" /></button>
+              <button aria-label="Previous slide" onClick={() => navigate(active - 1)} className="w-8 h-8 bg-transparent flex items-center justify-center text-white/80 hover:text-white transition-colors"><ChevronLeft className="w-3 h-3" /></button>
+              <button aria-label="Next slide" onClick={() => navigate(active + 1)} className="w-8 h-8 bg-transparent flex items-center justify-center text-white/80 hover:text-white transition-colors"><ChevronRight className="w-3 h-3" /></button>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
@@ -187,9 +194,9 @@ export function HomeMigrationPreview({ language, banners, brands, featuredProduc
                   <p className="text-xs sm:text-sm text-gray-400 leading-relaxed max-w-sm mb-5">{language === 'ro' ? 'De la proiectare și selecția echipamentelor până la livrare și instalare.' : 'От проектирования и подбора оборудования до доставки и установки.'}</p>
                 </div>
               </CatalogLink>
-              <CatalogLink href={`/${language}/catalog?sale=true`} className="bg-gradient-to-br from-red-600 to-red-700 text-white p-4 sm:p-6 md:p-8 flex flex-col justify-between min-h-[120px] lg:min-h-0 lg:flex-1 group hover:from-red-700 hover:to-red-800 transition-all cursor-pointer">
-                <div className="flex items-start justify-end mb-3"><Tag className="w-4 h-4 text-red-300 group-hover:text-white transition-colors" /></div>
-                <div><div className="text-5xl sm:text-6xl md:text-7xl text-white tabular-nums leading-none">{promoCount}</div><div className="text-[10px] sm:text-xs text-red-200 mt-1 uppercase tracking-widest">{language === 'ro' ? 'Promoții cu reducere' : 'Товаров со скидкой'}</div></div>
+              <CatalogLink href={`/${language}/catalog?sale=true`} className="bg-brand text-white p-4 sm:p-6 md:p-8 flex flex-col justify-between min-h-[120px] lg:min-h-0 lg:flex-1 group hover:shadow-lg transition-shadow cursor-pointer">
+                <div className="flex items-start justify-end mb-3"><Tag className="w-4 h-4 text-white group-hover:scale-110 transition-transform" /></div>
+                <div><div className="text-5xl sm:text-6xl md:text-7xl text-white tabular-nums leading-none">{promoCount}</div><div className="text-[10px] sm:text-xs text-white mt-1 uppercase tracking-widest">{language === 'ro' ? 'Promoții cu reducere' : 'Товаров со скидкой'}</div></div>
               </CatalogLink>
             </div>
           </div>

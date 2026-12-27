@@ -130,6 +130,24 @@ export function AdminRequests() {
     return () => { supabase.removeChannel(channel); };
   }, [load]);
 
+  async function confirmPurchase(order: OrderRequestRow) {
+    const ru = lang === 'ru';
+    if (!confirm((ru ? 'Оплата получена? Проверьте состав и сумму заказа: ' : 'Plata a fost primită? Verificați produsele și suma: ') + order.total_price + ' MDL')) return;
+    setUpdatingId(order.id);
+    try {
+      const response = await fetch('/api/admin/confirm-purchase', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: order.id }),
+      });
+      if (!response.ok) throw new Error();
+      const { status } = await response.json();
+      if (status === 'sent') showToast(ru ? 'Покупка подтверждена' : 'Achiziție confirmată');
+      else if (status === 'pending') showToast(ru ? 'Покупка записана. Проверьте настройки аналитики и повторите отправку.' : 'Achiziție salvată. Verificați setările de analiză și reîncercați.', false);
+      else showToast(ru ? 'Нет доступного согласия или идёт отправка' : 'Nu există consimțământ disponibil sau trimiterea este în curs', false);
+    } catch {
+      showToast(ru ? 'Не удалось подтвердить покупку' : 'Confirmarea a eșuat', false);
+    } finally { setUpdatingId(null); }
+  }
+
   const updateStatus = async (id: string, status: Status) => {
     setUpdatingId(id);
     const { error } = await supabase.from('order_requests').update({ status }).eq('id', id);
@@ -513,6 +531,12 @@ export function AdminRequests() {
                                 </div>
                               ))}
 
+                              {req.status === 'done' && req.total_price > 0 && process.env.NODE_ENV === 'production' && (
+                                <button type="button" disabled={updatingId === req.id} onClick={() => confirmPurchase(req)}
+                                  className="text-sm underline p-3 disabled:opacity-50">
+                                  {lang === 'ru' ? 'Подтвердить оплату для аналитики' : 'Confirmă plata pentru analiză'}
+                                </button>
+                              )}
                               <div className="admin-solid admin-on-solid px-3 py-2.5 flex items-center justify-between">
                                 <span className="text-xs  ">
                                   {t.requests.total ?? 'Итого'}

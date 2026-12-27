@@ -5,7 +5,7 @@ import emailjs from '@emailjs/browser';
 import { PhoneInput } from './PhoneInput';
 import { supabase } from '../../lib/supabase';
 import { isEmailConfigured, EMAILJS } from '../../lib/emailService';
-import { trackGoogleAdsLead } from '../../lib/googleAds';
+import { track } from '../../lib/analytics';
 
 interface ConsultationModalProps {
   open: boolean;
@@ -203,10 +203,11 @@ export function ConsultationModal({ open, onClose, type }: ConsultationModalProp
     e.preventDefault();
     if (!validate()) return;
     setSubmitting(true);
+    let saved = false;
 
     try {
       // 1. Save to Supabase (consultation_requests table if exists, otherwise clients)
-      await supabase.from('consultation_requests').insert({
+      const { error } = await supabase.from('consultation_requests').insert({
         client_type:  form.clientType,
         name:         form.name,
         phone:        form.phone,
@@ -215,7 +216,8 @@ export function ConsultationModal({ open, onClose, type }: ConsultationModalProp
         message:      form.message || null,
         request_type: type,
         created_at:   new Date().toISOString(),
-      }).then(() => { /* silent — table may not exist yet */ });
+      });
+      saved = !error;
 
       // 2. Send admin notification via EmailJS
       if (isEmailConfigured() && EMAILJS.tplAdmin) {
@@ -234,12 +236,16 @@ export function ConsultationModal({ open, onClose, type }: ConsultationModalProp
           total_price:      '—',
           items_list:       `Тип заявки: ${type}\nКомпания: ${form.company || '—'}\nСообщение: ${form.message || '—'}`,
           admin_url:        `${window.location.origin}/admin/requests`,
-        }).catch(() => { /* silent */ });
+        }).then(() => { saved = true; }).catch(() => {});
       }
     } catch { /* silent */ }
 
-    trackGoogleAdsLead();
     setSubmitting(false);
+    if (!saved) {
+      window.alert(language === 'ru' ? 'Не удалось отправить заявку. Попробуйте ещё раз.' : 'Cererea nu a fost trimisă. Încercați din nou.');
+      return;
+    }
+    track('generate_lead');
     setDone(true);
   };
 

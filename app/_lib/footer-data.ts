@@ -1,7 +1,7 @@
 import { publicSnapshot } from './public-cache';
 import { createClient } from '@supabase/supabase-js';
 import { getSupabasePublicConfig } from './supabase-env';
-import { CONTACTS } from '../../src/lib/contacts';
+import { CONTACTS, contactMapLinks } from '../../src/lib/contacts';
 
 export type SocialType =
   | 'instagram'
@@ -93,7 +93,7 @@ async function loadgetFooterData(): Promise<FooterData> {
     address_ru: settings.address_ru || fallback.address_ru,
     hours_ro: settings.hours_ro || fallback.hours_ro,
     hours_ru: settings.hours_ru || fallback.hours_ru,
-    mapsDirectionsUrl: settings.mapsDirectionsUrl || fallback.mapsDirectionsUrl,
+    mapsDirectionsUrl: contactMapLinks(settings.address_ro).mapsDirectionsUrl,
     telegram: settings.telegram || socials.find(social => social.type === 'telegram')?.url || fallback.telegram,
     whatsapp: settings.whatsapp || socials.find(social => social.type === 'whatsapp')?.url || fallback.whatsapp,
     viber: settings.viber || socials.find(social => social.type === 'viber')?.url || fallback.viber,

@@ -1,11 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { viewProduct } from '@/src/lib/analytics';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ShoppingCart, Check } from 'lucide-react';
 import { CartProvider, useCart, type CartItem } from '../../src/app/contexts/CartContext';
 
 function PurchaseButton({ item, language, inStock }: { inStock: boolean; item: Omit<CartItem, 'quantity'>; language: 'ro' | 'ru' }) {
+  useEffect(() => {
+    const view = () => viewProduct(item);
+    view();
+    window.addEventListener('sporto:cookie-consent', view);
+    return () => window.removeEventListener('sporto:cookie-consent', view);
+  }, [item]);
   const { addToCart } = useCart();
   const [added, setAdded] = useState(false);
   return <div className="mt-5 flex flex-wrap items-center gap-4">

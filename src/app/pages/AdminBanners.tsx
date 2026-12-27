@@ -1,3 +1,5 @@
+import { localBanners, bannerDraftKey, readBannerDrafts } from '../../lib/localBanners';
+import { bannerText } from '../../lib/bannerText';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { supabase, type BannerRow } from '../../lib/supabase';
 import {
@@ -15,6 +17,7 @@ const CREATE_SQL = `CREATE TABLE IF NOT EXISTS public.banners (
   cta_text_ru text DEFAULT 'Запросить предложение',
   cta_link text DEFAULT '/order-request',
   image_url text,
+  dim_background boolean NOT NULL DEFAULT true,
   active boolean DEFAULT true,
   sort_order integer DEFAULT 0,
   created_at timestamptz DEFAULT now()
@@ -34,7 +37,7 @@ const EMPTY: Partial<BannerRow> = {
   cta_text_ro: 'Solicită Ofertă',
   cta_text_ru: 'Запросить предложение',
   cta_link: '/order-request',
-  image_url: '', active: true, sort_order: 0,
+  image_url: '', dim_background: true, active: true, sort_order: 0,
 };
 
 const inp  = 'w-full h-9 px-3 text-xs border border-gray-200 bg-white focus:outline-none focus:border-black transition-colors';
@@ -81,7 +84,7 @@ export function AdminBanners() {
       if (isNoTable) setNoTable(true);
       else showToast(error.message, false);
     } else {
-      setRows(data as BannerRow[]);
+      setRows(readBannerDrafts(data as BannerRow[]));
       setNoTable(false);
     }
     setLoading(false);
@@ -90,6 +93,7 @@ export function AdminBanners() {
   useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
+    if (localBanners) return;
     const ch = supabase.channel('admin-banners-rt')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'banners' }, () => load())
       .subscribe();
@@ -100,9 +104,26 @@ export function AdminBanners() {
   const openEdit = (row: BannerRow) => { setEditId(row.id); setForm({ ...row }); setPanelOpen(true); };
   const closePanel = () => { setPanelOpen(false); setEditId(null); setForm(EMPTY); };
 
+  const saveDrafts = (next: BannerRow[]) => {
+    try {
+      localStorage.setItem(bannerDraftKey, JSON.stringify(next));
+      setRows(next);
+      showToast(l('Salvat local', 'Сохранено локально'));
+      closePanel();
+    } catch {
+      showToast(l('Nu s-a putut salva local', 'Не удалось сохранить локально. Проверьте свободное место.'), false);
+    }
+  };
+
   const handleUpload = async (file: File) => {
     if (!file.type.startsWith('image/')) { showToast(l('Selectați o imagine', 'Выберите изображение'), false); return; }
     if (file.size > 8 * 1024 * 1024) { showToast(l('Imaginea trebuie să fie < 8 MB', 'Изображение должно быть меньше 8 MB'), false); return; }
+    if (localBanners) {
+      const reader = new FileReader();
+      reader.onload = () => setForm(f => ({ ...f, image_url: String(reader.result) }));
+      reader.readAsDataURL(file);
+      return;
+    }
     setUploading(true);
     const ext  = file.name.split('.').pop();
     const path = `banners/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
@@ -125,7 +146,6 @@ export function AdminBanners() {
   };
 
   const handleSave = async () => {
-    if (!form.title_ro?.trim()) { showToast(l('Introduceți titlul (RO)', 'Введите заголовок (RO)'), false); return; }
     setSaving(true);
     const payload: Partial<BannerRow> = {
       title_ro:    form.title_ro?.trim()    || null,
@@ -136,9 +156,18 @@ export function AdminBanners() {
       cta_text_ru: form.cta_text_ru?.trim() || 'Запросить предложение',
       cta_link:    form.cta_link?.trim()    || '/order-request',
       image_url:   form.image_url?.trim()   || null,
+      ...(form.dim_background === false || rows.find(row => row.id === editId)?.dim_background === false
+        ? { dim_background: form.dim_background ?? true }
+        : {}),
       active:      form.active ?? true,
       sort_order:  Number(form.sort_order)  || 0,
     };
+    if (localBanners) {
+      setSaving(false);
+      return saveDrafts(editId
+        ? rows.map(row => row.id === editId ? { ...row, ...payload } : row)
+        : [...rows, { ...payload, id: crypto.randomUUID(), created_at: new Date().toISOString() } as BannerRow]);
+    }
     if (editId) {
       const { error } = await supabase.from('banners').update(payload).eq('id', editId);
       if (error) showToast(error.message, false);
@@ -153,6 +182,7 @@ export function AdminBanners() {
 
   const handleDelete = async () => {
     if (!editId || !confirm(t.banners.deleteConfirm)) return;
+    if (localBanners) return saveDrafts(rows.filter(row => row.id !== editId));
     setDeleting(true);
     const { error } = await supabase.from('banners').delete().eq('id', editId);
     if (error) showToast(error.message, false);
@@ -162,6 +192,7 @@ export function AdminBanners() {
 
   const toggleActive = async (row: BannerRow) => {
     const next = !row.active;
+    if (localBanners) return saveDrafts(rows.map(b => b.id === row.id ? { ...b, active: next } : b));
     const { error } = await supabase.from('banners').update({ active: next }).eq('id', row.id);
     if (!error) setRows(r => r.map(b => b.id === row.id ? { ...b, active: next } : b));
   };
@@ -173,6 +204,7 @@ export function AdminBanners() {
     const next    = [...rows];
     [next[idx], next[swapIdx]] = [next[swapIdx], next[idx]];
     const updated = next.map((b, i) => ({ ...b, sort_order: i }));
+    if (localBanners) return saveDrafts(updated);
     setRows(updated);
     await Promise.all([
       supabase.from('banners').update({ sort_order: updated[idx].sort_order }).eq('id', updated[idx].id),
@@ -183,6 +215,7 @@ export function AdminBanners() {
   return (
     <div className="min-h-screen admin-canvas flex flex-col pb-16 lg:pb-0">
 
+      {localBanners && <p className="bg-amber-100 text-black p-3 text-sm">{l('Bannerele se salvează doar în acest browser. Alte secțiuni pot modifica site-ul public.', 'Баннеры сохраняются только в этом браузере. Другие разделы могут менять данные на основном сайте.')}</p>}
       <div className="admin-page-toolbar admin-surface border-b admin-border sticky top-12 z-20">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
 
@@ -303,7 +336,7 @@ export function AdminBanners() {
                   onClick={() => openEdit(row)}
                 >
                   {row.image_url ? (
-                    <img src={row.image_url} alt="" className="w-full h-full object-cover opacity-60" />
+                    <img src={row.image_url} alt="" className="w-full h-full object-cover" />
                   ) : (
                     <div className="absolute inset-0 flex items-center justify-center">
                       <ImageIcon className="w-8 h-8 admin-ink" />
@@ -320,12 +353,12 @@ export function AdminBanners() {
                     {row.active ? 'ON' : 'OFF'}
                   </div>
 
-                  <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent px-3 py-3">
+                  <div className={`absolute inset-0 flex flex-col justify-end px-3 py-3 ${row.dim_background !== false ? 'bg-black/65' : ''}`}>
                     <p className="text-xs admin-on-solid truncate leading-tight">
-                      {row.title_ro || <span className="admin-muted italic">{l('Fără titlu', 'Без заголовка')}</span>}
+                      {bannerText(row, lang).title}
                     </p>
-                    {row.subtitle_ro && (
-                      <p className="text-xs admin-muted truncate mt-0.5">{row.subtitle_ro}</p>
+                    {bannerText(row, lang).subtitle && (
+                      <p className="text-xs admin-muted truncate mt-0.5">{bannerText(row, lang).subtitle}</p>
                     )}
                   </div>
                 </div>
@@ -422,7 +455,7 @@ export function AdminBanners() {
               {form.image_url ? (
                 <div className="relative aspect-[16/7] border admin-border overflow-hidden group">
                   <img src={form.image_url} alt="" className="w-full h-full object-cover" />
-
+                  {form.dim_background !== false && <div className="absolute inset-0 bg-black/65" />}
                   <div className="absolute inset-0 bg-black/0 group-hover:bg-black/50 transition-colors flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100">
                     <button type="button" onClick={() => fileRef.current?.click()}
                       className="flex items-center gap-1.5 admin-surface admin-ink text-xs px-3 py-2 admin-hover-surface">
@@ -482,7 +515,15 @@ export function AdminBanners() {
 
             <div className="space-y-3">
               <div>
-                <Label>{l('Titlu RO', 'Заголовок RO')} <span className="text-red-400">*</span></Label>
+                <label className="flex items-center gap-2 text-sm admin-ink mb-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.dim_background ?? true}
+                    onChange={e => setForm(f => ({ ...f, dim_background: e.target.checked }))}
+                  />
+                  {l('Întunecă fundalul', 'Затемнять фон')}
+                </label>
+                <Label>{l('Titlu RO', 'Заголовок RO')}</Label>
                 <input type="text" value={form.title_ro ?? ''}
                   onChange={e => setForm(f => ({ ...f, title_ro: e.target.value }))}
                   placeholder="Ex: Prețuri speciale pentru cluburi"

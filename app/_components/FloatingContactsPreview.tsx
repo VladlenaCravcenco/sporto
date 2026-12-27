@@ -14,13 +14,34 @@ export function FloatingContactsPreview({
   contacts: FooterData;
 }) {
   const [open, setOpen] = useState(false);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    let scrolled = window.scrollY >= 48;
+    let ready = false;
+    function reveal() {
+      scrolled ||= window.scrollY >= 48;
+      if (ready && (scrolled || document.documentElement.scrollHeight <= window.innerHeight + 48)) {
+        setVisible(true);
+        window.removeEventListener('scroll', reveal);
+      }
+    }
+    const timer = window.setTimeout(() => {
+      ready = true;
+      reveal();
+    }, 4000);
+    window.addEventListener('scroll', reveal, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('scroll', reveal);
+    };
+  }, []);
   const compact = /^\/(ro|ru)\/order-request\/?$/.test(usePathname() || '');
   const statusText = open
     ? (language === 'ro' ? 'Alegeți un contact' : 'Выберите способ связи')
     : (language === 'ro' ? 'Suntem online' : 'Мы онлайн');
   const questionText = open
     ? (language === 'ro' ? 'Cum vă putem ajuta?' : 'Как с нами связаться?')
-    : (language === 'ro' ? 'Aveți întrebări?' : 'Есть вопрос? Мы онлайн!');
+    : (language === 'ro' ? 'Aveți întrebări?' : 'Есть вопрос?');
 
   useEffect(() => {
     function closeOnEscape(event: KeyboardEvent) {
@@ -30,8 +51,9 @@ export function FloatingContactsPreview({
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, []);
 
+  if (!visible) return null;
   return (
-    <div style={{ bottom: 'var(--sporto-contact-bottom, 1rem)' }} className="pointer-events-none fixed right-4 sm:right-6 z-[150] flex flex-col items-end gap-2.5">
+    <div style={{ bottom: 'var(--sporto-contact-bottom, 1rem)' }} className="motion-safe:animate-in motion-safe:slide-in-from-right-[calc(100%+5rem)] motion-safe:duration-500 motion-safe:ease-out pointer-events-none fixed right-4 sm:right-6 z-[150] flex flex-col items-end gap-2.5">
       {open && (
         <div className="flex flex-col gap-2 items-end animate-in fade-in slide-in-from-bottom-2 duration-200">
           <a href={contacts.whatsapp} target="_blank" rel="noopener noreferrer" title="WhatsApp" aria-label="WhatsApp" className="pointer-events-auto w-10 h-10 rounded-[5px] flex items-center justify-center bg-[#25D366] shadow-lg hover:opacity-80 transition-opacity">
