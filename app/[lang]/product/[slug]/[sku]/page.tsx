@@ -1,3 +1,4 @@
+import { getPromotedProducts } from '../../../../_lib/promoted-products';
 import { productPath, productSlug } from '../../../../_lib/product-url';
 import { ProductGallery } from '../../../../_components/ProductGallery';
 import { FeaturedProductsSlider } from '../../../../_components/FeaturedProductsSlider';
@@ -111,7 +112,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const onSale = product.sale_price != null && product.sale_price > 0 && product.sale_price < product.price;
   const currentPrice = onSale ? product.sale_price as number : product.price;
   const inStock = (product.qty || 0) > 0;
-  const [categories, relatedProducts] = await Promise.all([getCatalogNavigation(), getRelatedProducts(product)]);
+  const [categories, relatedProducts, promotedProducts] = await Promise.all([getCatalogNavigation(), getRelatedProducts(product), getPromotedProducts(product.id)]);
   const category = categories.find(item => item.id === product.category);
   const subcategory = category?.subcategories.find(item => item.id === product.subcategory);
   const breadcrumbs = [
@@ -174,6 +175,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         </div>
         {getProductYoutubeId(product) && <div className="mt-12 border-t border-gray-100 pt-8"><h2 className="mb-4 text-xl font-semibold">{language === 'ro' ? 'Video' : 'Видео'}</h2><div className="aspect-video max-w-3xl"><iframe className="h-full w-full" src={`https://www.youtube.com/embed/${getProductYoutubeId(product)}`} title={name} loading="lazy" allowFullScreen /></div></div>}
         <FeaturedProductsSlider products={relatedProducts} language={language} title={language === 'ro' ? 'Produse similare' : 'Похожие товары'} compact />
+        <FeaturedProductsSlider products={promotedProducts} language={language} title={language === 'ro' ? 'Selecția SPORTO' : 'Подборка SPORTO'} compact />
       </div>
     </div>
   );

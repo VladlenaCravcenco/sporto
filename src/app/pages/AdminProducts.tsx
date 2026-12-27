@@ -514,7 +514,7 @@ export function AdminProducts() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadSlotRef = useRef<number>(0); // which slot triggered the file picker
   const navigate = useNavigate();
-  const { attributes: categoryAttributes } = useProductAttributeDefinitions(form.category || undefined);
+  const { attributes: categoryAttributes } = useProductAttributeDefinitions(form.category || undefined, false, form.subcategory || undefined);
 
   const showToast = (msg: string, ok = true) => {
     setToast({ msg, ok });
@@ -1329,7 +1329,7 @@ export function AdminProducts() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 admin-muted" />
             <input
               type="text" value={search} onChange={e => setSearch(e.target.value)}
-              placeholder={l('Caută după SKU sau cod...', 'Поиск по SKU или коду...')}
+              placeholder={l('Caută după nume, SKU sau brand...', 'Поиск по названию, артикулу или бренду...')}
               className="w-full h-9 pl-9 pr-8 text-xs border admin-border admin-surface admin-placeholder focus:outline-none admin-focus-border transition-colors"
             />
             {search && (

@@ -150,8 +150,8 @@ function AdminLayoutInner() {
           <div className="admin-breadcrumb"><span>SPORTO</span><span aria-hidden="true">/</span><strong>{currentItem?.label || t.nav.dashboard}</strong></div>
           <div className="admin-topbar-actions">
             <div className="admin-theme-switch" role="group" aria-label={lang === 'ru' ? 'Тема интерфейса' : 'Tema interfeței'}>
-              <button type="button" aria-pressed={theme === 'light'} onClick={() => setAdminTheme('light')} title={lang === 'ru' ? 'Светлая тема' : 'Temă luminoasă'}><Sun size={16} /><span>{lang === 'ru' ? 'Светлая' : 'Luminoasă'}</span></button>
-              <button type="button" aria-pressed={theme === 'dark'} onClick={() => setAdminTheme('dark')} title={lang === 'ru' ? 'Тёмная тема' : 'Temă întunecată'}><Moon size={16} /><span>{lang === 'ru' ? 'Тёмная' : 'Întunecată'}</span></button>
+              <button type="button" aria-pressed={theme === 'light'} onClick={() => setAdminTheme('light')} title={lang === 'ru' ? 'Светлая тема' : 'Temă luminoasă'} aria-label={lang === 'ru' ? 'Светлая тема' : 'Temă luminoasă'}><Sun size={16} aria-hidden="true" /></button>
+              <button type="button" aria-pressed={theme === 'dark'} onClick={() => setAdminTheme('dark')} title={lang === 'ru' ? 'Тёмная тема' : 'Temă întunecată'} aria-label={lang === 'ru' ? 'Тёмная тема' : 'Temă întunecată'}><Moon size={16} aria-hidden="true" /></button>
             </div>
             <div className="admin-language" role="group" aria-label={lang === 'ru' ? 'Язык интерфейса' : 'Limba interfeței'}>
               {(['ru', 'ro'] as const).map(value => <button key={value} aria-pressed={lang === value} onClick={() => setLang(value)}>{value.toUpperCase()}</button>)}

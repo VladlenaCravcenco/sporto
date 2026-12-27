@@ -25,7 +25,7 @@ const {searchCatalog}=load('app/_lib/search-catalog.ts',{
  assert.deepEqual(attribute.products.map(p=>p.id),['a']);
  const stock=await searchCatalog(db,{search:'minge',stock:'onOrder'},1,'recommended','ro',defs);
  assert.deepEqual(stock.products.map(p=>p.id),['b']);
- const reader=load('app/_lib/search-products.ts').readSearchProducts;const calls=[];
+ const reader=load('app/_lib/search-products.ts', {'../../src/lib/admin-product-search':load('src/lib/admin-product-search.ts')}).readSearchProducts;const calls=[];
  const source={from(table){assert.equal(table,'products');return {select(fields){assert.ok(!fields.includes('description'));return this},eq(k,v){assert.equal(k,'active');assert.equal(v,true);return this},or(v){calls.push(v);return this},order(){return this},range:async(from)=>({data:from===0?Array.from({length:1000},(_,i)=>({id:String(i)})):[{id:'1000'}],error:null})};}};
  assert.equal((await reader(source,{raw:['x%,evil']})).length,1001);
  assert.ok(calls[0].includes('name_ro.imatch.'));assert.ok(calls[0].includes('x%,ev[iî]l'));

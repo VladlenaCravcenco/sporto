@@ -8,6 +8,7 @@ import { useAdminLang } from '../contexts/AdminLangContext';
 import { toast } from 'sonner';
 import { supabase } from '../../lib/supabase';
 import { CONTACTS } from '../../lib/contacts';
+import { splitContactHours, formatContactHours } from '../../lib/contact-hours';
 import { saveContacts } from '../hooks/useContacts';
 import { usePreviewFieldFocus } from '../hooks/usePreviewFieldFocus';
 
@@ -25,8 +26,10 @@ interface ContactsData {
   email: string;
   address_ro: string;
   address_ru: string;
-  hours_ro: string;
-  hours_ru: string;
+  hours_weekdays_ro: string;
+  hours_weekdays_ru: string;
+  hours_saturday_ro: string;
+  hours_saturday_ru: string;
   legal_name: string;
   legal_idno: string;
   socials: SocialEntry[];
@@ -51,8 +54,10 @@ const DEFAULTS: ContactsData = {
   email:      CONTACTS.email,
   address_ro: CONTACTS.address_ro,
   address_ru: CONTACTS.address_ru,
-  hours_ro:   CONTACTS.hours_ro,
-  hours_ru:   CONTACTS.hours_ru,
+  hours_weekdays_ro: splitContactHours(CONTACTS.hours_ro, 'ro').weekdays,
+  hours_weekdays_ru: splitContactHours(CONTACTS.hours_ru, 'ru').weekdays,
+  hours_saturday_ro: '',
+  hours_saturday_ru: '',
   legal_name: CONTACTS.legal_name,
   legal_idno: CONTACTS.legal_idno,
   socials: [
@@ -65,8 +70,13 @@ const DEFAULTS: ContactsData = {
 function fromSupabase(rows: { key: string; value: string }[]): Partial<ContactsData> {
   const obj = Object.fromEntries(rows.map(r => [r.key, r.value]));
   const result: Partial<ContactsData> = {};
-  const fields = ['phone', 'phone_2', 'email', 'address_ro', 'address_ru', 'hours_ro', 'hours_ru', 'legal_name', 'legal_idno'] as const;
+  const fields = ['phone', 'phone_2', 'email', 'address_ro', 'address_ru', 'legal_name', 'legal_idno'] as const;
   fields.forEach(f => { if (obj[f] !== undefined) (result as any)[f] = obj[f]; });
+  for (const language of ['ro', 'ru'] as const) {
+    const legacy = splitContactHours(obj[`hours_${language}`] ?? CONTACTS[`hours_${language}`], language);
+    result[`hours_weekdays_${language}`] = obj[`hours_weekdays_${language}`] ?? legacy.weekdays;
+    result[`hours_saturday_${language}`] = obj[`hours_saturday_${language}`] ?? legacy.saturday;
+  }
   if (obj.socials) { try { result.socials = JSON.parse(obj.socials); } catch {} }
   return result;
 }
@@ -79,8 +89,12 @@ function toSupabase(data: ContactsData): Record<string, string> {
     email:        data.email,
     address_ro:   data.address_ro,
     address_ru:   data.address_ru,
-    hours_ro:     data.hours_ro,
-    hours_ru:     data.hours_ru,
+    hours_weekdays_ro: data.hours_weekdays_ro,
+    hours_weekdays_ru: data.hours_weekdays_ru,
+    hours_saturday_ro: data.hours_saturday_ro,
+    hours_saturday_ru: data.hours_saturday_ru,
+    hours_ro: formatContactHours(data.hours_weekdays_ro, data.hours_saturday_ro, 'ro'),
+    hours_ru: formatContactHours(data.hours_weekdays_ru, data.hours_saturday_ru, 'ru'),
     legal_name:   data.legal_name,
     legal_idno:   data.legal_idno,
     socials:      JSON.stringify(data.socials),
@@ -159,11 +173,11 @@ function ContactsPreview({ d, activeFieldId, focusField }: { d: ContactsData; ac
   const infoRows = [
     { icon: <Building2 className="w-3.5 h-3.5" />, label: 'Denumire',   value: d.legal_name || DEFAULTS.legal_name },
     { icon: <FileText   className="w-3.5 h-3.5" />, label: 'Cod Fiscal', value: d.legal_idno || DEFAULTS.legal_idno },
-    { icon: <MapPin     className="w-3.5 h-3.5" />, label: 'Adresă',     value: d.address_ro || DEFAULTS.address_ro },
+    { icon: <MapPin     className="w-3.5 h-3.5" />, label: 'Adresă',     value: d.address_ro.trim() },
     { icon: <Mail       className="w-3.5 h-3.5" />, label: 'Email',      value: email, href: `mailto:${email}` },
     { icon: <Phone      className="w-3.5 h-3.5" />, label: 'Telefon',    value: phone, href: `tel:${toRaw(phone)}` },
     ...(d.phone_2 ? [{ icon: <Phone className="w-3.5 h-3.5" />, label: 'Telefon 2', value: d.phone_2, href: `tel:${toRaw(d.phone_2)}` }] : []),
-    { icon: <Clock      className="w-3.5 h-3.5" />, label: 'Ore lucru',  value: d.hours_ro || DEFAULTS.hours_ro },
+    { icon: <Clock      className="w-3.5 h-3.5" />, label: 'Ore lucru',  value: formatContactHours(d.hours_weekdays_ro, d.hours_saturday_ro, 'ro') },
   ];
 
   return (
@@ -219,7 +233,7 @@ function ContactsPreview({ d, activeFieldId, focusField }: { d: ContactsData; ac
             <span className="text-[10px] uppercase tracking-[0.18em] text-gray-700">Date Juridice</span>
           </div>
           <div className="px-5 py-4 space-y-3.5">
-            {infoRows.map((row, i) => {
+            {infoRows.filter(row => row.value).map((row, i) => {
               const fieldId =
                 row.label === 'Denumire' ? 'legal_name' :
                 row.label === 'Cod Fiscal' ? 'legal_idno' :
@@ -242,7 +256,7 @@ function ContactsPreview({ d, activeFieldId, focusField }: { d: ContactsData; ac
                   {'href' in row && row.href ? (
                     <a href={row.href} className="text-xs text-gray-700 hover:text-black transition-colors">{row.value}</a>
                   ) : (
-                    <div className="text-xs text-gray-700 leading-relaxed">{row.value}</div>
+                    <div className="text-xs text-gray-700 whitespace-pre-line leading-relaxed">{row.value}</div>
                   )}
                 </div>
               </div>
@@ -431,9 +445,17 @@ export function AdminContacts() {
               onRo={v => set('address_ro', v)} onRu={v => set('address_ru', v)} />
             </div>
             <div ref={registerField('hours')} className={activeFieldId === 'hours' ? 'ring-1 ring-white/40 admin-muted-surface p-2 -m-2' : ''}>
-            <BiField label={isRu ? 'Часы работы' : 'Ore de lucru'}
-              valRo={data.hours_ro} valRu={data.hours_ru}
-              onRo={v => set('hours_ro', v)} onRu={v => set('hours_ru', v)} />
+            <div className="space-y-3">
+              <BiField label={isRu ? 'Часы работы · Пн–Пт' : 'Ore de lucru · Luni–Vineri'}
+                valRo={data.hours_weekdays_ro} valRu={data.hours_weekdays_ru}
+                onRo={v => set('hours_weekdays_ro', v)} onRu={v => set('hours_weekdays_ru', v)} />
+              <BiField label={isRu ? 'Часы работы · Суббота' : 'Ore de lucru · Sâmbătă'}
+                valRo={data.hours_saturday_ro} valRu={data.hours_saturday_ru}
+                onRo={v => set('hours_saturday_ro', v)} onRu={v => set('hours_saturday_ru', v)} />
+              <p className="text-xs admin-muted">
+                {isRu ? 'Укажи время, например 10:00–19:00, или «Выходной». Пустое поле не отображается на сайте.' : 'Introdu orele, de exemplu 10:00–19:00, sau „Închis”. Câmpurile goale nu se afișează pe site.'}
+              </p>
+            </div>
             </div>
           </Section>
 

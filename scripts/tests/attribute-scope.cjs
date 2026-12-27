@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
+const out={};new Function('exports',ts.transpileModule(fs.readFileSync('src/lib/attribute-scope.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(out);
+const scopes=out.parseAttributeScopes([{key:'attribute_subcategories.weight',value:'["cardio/treadmills"]'},{key:'attribute_subcategories.hidden',value:'[]'},{key:'phone',value:'123'}]);
+assert.equal(out.attributeApplies('weight',['cardio'],scopes,'cardio','treadmills'),true);
+assert.equal(out.attributeApplies('weight',['cardio'],scopes,'cardio','elliptical'),false);
+assert.equal(out.attributeApplies('weight',['cardio'],scopes,'other','treadmills'),false);
+assert.equal(out.attributeApplies('weight',['cardio'],scopes,'cardio',''),false);
+assert.equal(out.attributeApplies('hidden',[],scopes,'cardio','treadmills'),false);
+assert.equal(out.attributeApplies('legacy',['cardio'],scopes,'cardio','treadmills'),true);
+assert.equal(out.attributeApplies('legacy',['cardio'],scopes,'strength','benches'),false);
+console.log('PASS: subcategory scope, duplicate child slugs across categories, empty selections and legacy compatibility.');

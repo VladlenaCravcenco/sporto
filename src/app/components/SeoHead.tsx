@@ -138,7 +138,7 @@ export function SeoHead({
       if ((schema as { '@type'?: string })['@type'] === 'LocalBusiness') {
         const contacts = { ...CONTACTS, ...nextData.settings };
         const { geo, openingHoursSpecification, ...business } = schema as typeof LOCAL_BUSINESS_JSON_LD;
-        return { ...business, name: contacts.legal_name, telephone: contacts.phone, email: contacts.email, address: { '@type': 'PostalAddress', streetAddress: lang === 'ro' ? contacts.address_ro : contacts.address_ru, addressLocality: 'Chișinău', addressCountry: 'MD' } };
+        return { ...business, name: contacts.legal_name, telephone: contacts.phone, email: contacts.email, address: { '@type': 'PostalAddress', ...((lang === 'ro' ? contacts.address_ro : contacts.address_ru) && { streetAddress: lang === 'ro' ? contacts.address_ro : contacts.address_ru }), addressLocality: 'Chișinău', addressCountry: 'MD' } };
       }
       return (schema as { '@type'?: string })['@type'] === 'WebSite'
       ? { ...schema, potentialAction: { '@type': 'SearchAction', target: `${SITE_URL}/${lang}/catalog?search={search_term_string}`, 'query-input': 'required name=search_term_string' } } : schema;

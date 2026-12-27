@@ -4,16 +4,15 @@ function literalPattern(value: string) {
   return escaped.replace(/[aistе]/g, letter => ({ a: '[aăâ]', i: '[iî]', s: '[sșş]', t: '[tțţ]', е: '[её]' })[letter]!);
 }
 
-export function applyAdminProductSearch<T extends { or(filter: string): T }>(query: T, input: string): T {
-  const search = input.trim();
-  if (!search) return query;
-  if (/^\d+$/.test(search)) {
-    const prefix = JSON.stringify(`^${search}`);
-    return query.or(`sku.imatch.${prefix}`);
-  }
-  for (const token of search.split(/\s+/)) {
+/** Shared literal matching for storefront and admin product queries. */
+export function applyProductSearchTokens<T extends { or(filter: string): T }>(query: T, tokens: string[]): T {
+  for (const token of tokens) {
     const pattern = JSON.stringify(literalPattern(token));
     query = query.or(['name_ro', 'name_ru', 'sku', 'brand'].map(field => `${field}.imatch.${pattern}`).join(','));
   }
   return query;
+}
+
+export function applyAdminProductSearch<T extends { or(filter: string): T }>(query: T, input: string): T {
+  return applyProductSearchTokens(query, [...new Set(input.trim().split(/\s+/).filter(Boolean))]);
 }

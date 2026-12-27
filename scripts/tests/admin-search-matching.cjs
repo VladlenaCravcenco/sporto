@@ -5,11 +5,12 @@ for(const input of ['manusi','mănusi','mănuși','MĂNUŞI']){
  const filter=filters(input)[0];const pattern=JSON.parse(filter.match(/^name_ro\.imatch\.("(?:\\.|[^"\\])*"),/)[1]);
  assert.ok(new RegExp(pattern,'i').test('Mănuși de box'));assert.ok(new RegExp(pattern,'i').test('Manusi box'));
 }
-assert.deepEqual(filters('555'),['sku.imatch."^555"']);
-assert.deepEqual(filters('00123456789'),['sku.imatch."^00123456789"']);
+assert.ok(filters('555')[0].includes('sku.imatch."555"'));
+assert.ok(filters('555')[0].includes('name_ro.imatch."555"'));
+assert.ok(filters('00123456789')[0].includes('sku.imatch."00123456789"'));
 assert.ok(filters('555').every(filter=>!filter.includes('id.')));
 assert.ok(filters('IN2677').every(filter=>!filter.includes('id.')));
 assert.equal(filters('manusi box').length,2);assert.equal(filters('  ').length,0);
 const escaped=filters('AB.12')[0];const pattern=JSON.parse(escaped.match(/^name_ro\.imatch\.("(?:\\.|[^"\\])*"),/)[1]);
 assert.ok(new RegExp(pattern,'i').test('AB.12'));assert.ok(!new RegExp(pattern,'i').test('ABx12'));
-console.log('PASS: Romanian accents/letter variants, numeric code prefixes only, long codes/leading zeros, multiword names and escaped punctuation.');
+console.log('PASS: Romanian accents/letter variants, numeric substrings across names/SKU/brands, long codes/leading zeros, multiword names and escaped punctuation.');
