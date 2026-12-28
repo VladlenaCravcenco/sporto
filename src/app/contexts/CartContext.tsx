@@ -1,4 +1,6 @@
+import { cartData, track } from '../../lib/analytics';
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { trackGoogleAdsAddToCart } from '../../lib/googleAds';
 
 export interface CartItem {
   id: string;
@@ -32,41 +34,55 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
 
+  const readCart = (): CartItem[] => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('cart') || '[]');
+      return Array.isArray(stored) ? stored : [];
+    } catch { return []; }
+  };
+
   useEffect(() => {
-    const stored = localStorage.getItem('cart');
-    if (stored) {
-      try {
-        setCart(JSON.parse(stored));
-      } catch {
-        setCart([]);
-      }
-    }
+    const sync = () => setCart(readCart());
+    sync();
+    window.addEventListener('sporto:cart-updated', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('sporto:cart-updated', sync);
+      window.removeEventListener('storage', sync);
+    };
   }, []);
 
   const saveCart = (newCart: CartItem[]) => {
     setCart(newCart);
     localStorage.setItem('cart', JSON.stringify(newCart));
+    window.dispatchEvent(new Event('sporto:cart-updated'));
   };
 
   const addToCart = (item: Omit<CartItem, 'quantity'>) => {
+    const cart = readCart();
     const existing = cart.find((c) => c.id === item.id);
     if (existing) {
       saveCart(cart.map((c) => c.id === item.id ? { ...c, quantity: c.quantity + 1 } : c));
     } else {
       saveCart([...cart, { ...item, quantity: 1 }]);
     }
+    track('add_to_cart', cartData([{ ...item, quantity: 1 }]));
+    trackGoogleAdsAddToCart();
   };
 
   const removeFromCart = (id: string) => {
-    saveCart(cart.filter((c) => c.id !== id));
+    saveCart(readCart().filter((c) => c.id !== id));
   };
 
   const updateQuantity = (id: string, delta: number) => {
+    const current = readCart();
+    const added = current.find(item => item.id === id);
     saveCart(
-      cart.map((c) =>
+      current.map((c) =>
         c.id === id ? { ...c, quantity: Math.max(1, c.quantity + delta) } : c
       )
     );
+    if (added && delta > 0) track('add_to_cart', cartData([{ ...added, quantity: delta }]));
   };
 
   const clearCart = () => saveCart([]);
@@ -106,3 +122,5 @@ export function useCart() {
   if (!context) throw new Error('useCart must be used within CartProvider');
   return context;
 }
+
+export function useOptionalCart() { return useContext(CartContext); }

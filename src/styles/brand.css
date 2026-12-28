@@ -1,0 +1,28 @@
+/* One accent for storefront, promotions and admin controls. */
+@theme {
+  --color-brand: #D7193F;
+  --color-brand-hover: var(--color-brand);
+  --color-red-100: var(--color-brand-soft);
+  --color-red-200: var(--color-brand);
+  --color-red-300: var(--color-brand);
+  --color-red-400: var(--color-brand);
+  --color-red-500: var(--color-brand);
+  --color-red-600: var(--color-brand);
+  --color-red-700: var(--color-brand);
+  --color-red-800: var(--color-brand);
+  --color-red-900: var(--color-brand);
+  --color-red-950: var(--color-brand);
+  --color-red-50: var(--color-brand-soft);
+  --color-brand-soft: #F8ECEE;
+  --color-gray-50: #fafafa;
+  --color-gray-100: #f5f5f5;
+  --color-gray-200: #e5e5e5;
+  --color-gray-300: #d4d4d4;
+  --color-gray-400: #a3a3a3;
+  --color-gray-500: #737373;
+  --color-gray-600: #525252;
+  --color-gray-700: #404040;
+  --color-gray-800: #262626;
+  --color-gray-900: #171717;
+  --color-gray-950: #0a0a0a;
+}

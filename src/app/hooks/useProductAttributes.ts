@@ -1,5 +1,6 @@
+import { ATTRIBUTE_SCOPE_PREFIX, parseAttributeScopes, attributeApplies } from '../../lib/attribute-scope';
 import { useEffect, useMemo, useState } from 'react';
-import { supabase } from '../../lib/supabase';
+import { fetchAllSupabaseRows, supabase } from '../../lib/supabase';
 
 export type ProductAttributeType = 'number' | 'select' | 'boolean' | 'text';
 
@@ -33,13 +34,14 @@ export interface ProductAttributeValue {
 export interface CatalogAttributeFilter {
   attribute: ProductAttributeDefinition;
   options: string[];
+  values: ProductAttributeValue[];
 }
 
 export function getAttributeUnit(attribute: ProductAttributeDefinition, language: 'ro' | 'ru'): string {
   return (language === 'ro' ? attribute.unit_ro : attribute.unit_ru) || attribute.unit || '';
 }
 
-export function useProductAttributeDefinitions(category?: string, includeInactive = false) {
+export function useProductAttributeDefinitions(category?: string, includeInactive = false, subcategory?: string) {
   const [attributes, setAttributes] = useState<ProductAttributeDefinition[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -50,15 +52,18 @@ export function useProductAttributeDefinitions(category?: string, includeInactiv
     (async () => {
       let query = supabase.from('product_attributes').select('*').order('sort_order').order('name_ro');
       if (!includeInactive) query = query.eq('active', true);
-      if (category) query = query.contains('category_ids', [category]);
-      const { data, error } = await query;
+      const [{ data, error }, scopeResult] = await Promise.all([
+        query,
+        supabase.from('site_settings').select('key,value').like('key', ATTRIBUTE_SCOPE_PREFIX + '%'),
+      ]);
       if (cancelled) return;
-      setAttributes(error ? [] : ((data as ProductAttributeDefinition[] | null) ?? []));
+      const scopes = parseAttributeScopes(scopeResult.data || []);
+      setAttributes(error || scopeResult.error ? [] : ((data as ProductAttributeDefinition[] | null) ?? []).filter(def => !category || attributeApplies(def.id, def.category_ids || [], scopes, category, subcategory || '')));
       setLoading(false);
     })();
 
     return () => { cancelled = true; };
-  }, [category, includeInactive]);
+  }, [category, includeInactive, subcategory]);
 
   return { attributes, loading };
 }
@@ -107,18 +112,18 @@ export function useCatalogAttributeFilters(category?: string) {
     }
     let cancelled = false;
     setLoading(true);
-    supabase
-      .from('product_attribute_values')
-      .select('attribute_id,numeric_value,text_value,boolean_value,products!inner(category,active)')
-      .in('attribute_id', filterDefinitions.map((attribute) => attribute.id))
-      .eq('products.category', category)
-      .eq('products.active', true)
-      .then(({ data, error }) => {
+    (async () => {
+      try {
+        const rows = await fetchAllSupabaseRows<ProductAttributeValue>((from, to) =>
+          supabase
+            .from('product_attribute_values')
+            .select('product_id,attribute_id,numeric_value,text_value,boolean_value,products!inner(category,active)')
+            .in('attribute_id', filterDefinitions.map((attribute) => attribute.id))
+            .eq('products.category', category)
+            .eq('products.active', true)
+            .range(from, to) as unknown as PromiseLike<{ data: ProductAttributeValue[] | null; error: { message: string } | null }>
+        );
         if (cancelled) return;
-        if (error) {
-          setFilters([]);
-        } else {
-          const rows = (data ?? []) as unknown as ProductAttributeValue[];
           setFilters(filterDefinitions.map((attribute) => {
             const values = rows.filter((value) => value.attribute_id === attribute.id);
             const options = [...new Set(values.flatMap((value) => {
@@ -132,11 +137,16 @@ export function useCatalogAttributeFilters(category?: string) {
             return {
               attribute,
               options,
+              values,
             };
           }).filter((filter) => filter.options.length > 0));
-        }
+      } catch {
+        if (!cancelled) setFilters([]);
+      } finally {
+        if (cancelled) return;
         setLoading(false);
-      });
+      }
+    })();
     return () => { cancelled = true; };
   }, [category, filterDefinitions]);
 
@@ -169,7 +179,7 @@ export async function resolveProductIdsForAttributeFilters(filters: Record<strin
     const ids = new Set((data ?? []).map((row) => row.product_id as string));
     intersection = intersection == null
       ? ids
-      : new Set([...intersection].filter((id) => ids.has(id)));
+      : new Set<string>(Array.from(intersection as Set<string>).filter((id: string) => ids.has(id)));
   }
   return [...(intersection ?? new Set<string>())];
 }
